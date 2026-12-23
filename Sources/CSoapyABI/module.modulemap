@@ -1,0 +1,4 @@
+module CSoapyABI {
+    header "SoapyABI.h"
+    export *
+}

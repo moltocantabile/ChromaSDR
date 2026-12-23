@@ -1,0 +1,10 @@
+SGP4.c and include/SGP4.h are the C implementation by aholinch,
+adapted from the SGP4 implementation of David Vallado and collaborators.
+https://github.com/aholinch/sgp4/tree/552cb1489a52c3023ae70cb6c7e239e84c5950fe/src/c
+
+The upstream LICENSE is included verbatim. Trailing whitespace was stripped
+from the C sources. TLE parsing, station geometry and pass prediction are
+implemented separately in ChromaSDRFeatures.
+
+Reference paper and verification data
+https://celestrak.org/publications/AIAA/2006-6753/

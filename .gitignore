@@ -1,0 +1,24 @@
+.build/
+.DS_Store
+.swiftpm/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+.scratch/local-*
+Captures/
+dist/
+.agents/
+skills-lock.json
+.codebase-memory/
+
+# Local artwork, test captures and host-specific settings
+/temp/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example
+*.p12
+*.mobileprovision
+*.provisionprofile
+*.xcarchive/

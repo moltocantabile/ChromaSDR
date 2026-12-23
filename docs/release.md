@@ -1,0 +1,114 @@
+# ChromaSDR Release Automation
+
+ChromaSDR ships under the [GNU General Public License, version 3](../LICENSE). A standard release uses ad hoc signing. [Developer ID signing and notarization](#optional-developer-id-and-notarization) are optional.
+
+## Open-source release path
+
+[scripts/release.sh](../scripts/release.sh) builds the app, prepares a versioned macOS ZIP and corresponding-source tarball, writes SHA-256 checksums, and includes the GPLv3 license and Gatekeeper notes. The default command writes local files. Publishing requires an existing tag and an explicit publish option.
+
+Prepare the following tools before running the script.
+
+- macOS 14 or newer with Apple Swift 6 Command Line Tools or Xcode.
+- `git`, `swift`, `plutil`, and `shasum`.
+- `codesign` and `ditto` on macOS. If `codesign` is unavailable, the release script rebuilds the app bundle from the tagged commit and packages it unsigned.
+- `gh` authenticated to the target repository for `--publish` or `--publish-prepared`.
+
+Run the checks from the repository root.
+
+```bash
+swift run ChromaSDRTests
+swift run -c release ChromaSDRTests
+scripts/release.sh --version 0.1.0 --dry-run
+```
+
+The dry run prints the resolved version, tag, output directory, and optional steps without building or publishing.
+
+### Preparing a tagged release
+
+The script requires a clean working tree and the exact tag `vX.Y.Z` at `HEAD`. It also verifies that the app bundle's `CFBundleShortVersionString` matches `X.Y.Z`. The release owner creates and pushes the tag after committing the release changes.
+
+```bash
+git status --short --branch
+git tag v0.1.0
+git push origin v0.1.0
+scripts/release.sh --version 0.1.0
+```
+
+The script refuses to run if the working tree is dirty, the tag is missing or points elsewhere, `LICENSE` is not committed, the app version differs, or the output directory already exists.
+
+For version 0.1.0, the output directory is `dist/release/v0.1.0/`.
+
+- `ChromaSDR-0.1.0-macos.zip` — app bundle, `LICENSE`, and `RELEASE-NOTES.txt`.
+- `ChromaSDR-0.1.0-source.tar.gz` — `git archive` of the exact tagged commit, including source and license.
+- `SHA256SUMS` — checksums for both archives.
+- `ChromaSDR-0.1.0-release-notes.md` — release body with signing and Gatekeeper information.
+
+Verify the artifacts with:
+
+```bash
+cd dist/release/v0.1.0
+shasum -a 256 -c SHA256SUMS
+```
+
+### Publishing to GitHub
+
+Publishing is explicit. Use `--publish` instead of the preparation-only command; it builds a fresh artifact set and then creates the GitHub release:
+
+```bash
+scripts/release.sh --version 0.1.0 --publish
+```
+
+`--publish` requires an authenticated `gh` CLI and an existing remote tag that points exactly at `HEAD`. It refuses an existing release, creates a draft, uploads the app ZIP, source tarball, and `SHA256SUMS`, verifies every asset name and size, and only then publishes the draft. A failed upload or verification deletes the draft without deleting the tag. Because each invocation creates a fresh output directory, remove or move an earlier `dist/release/vX.Y.Z` directory before rerunning.
+
+### Publish with GitHub Actions
+
+Pushing a `vX.Y.Z` tag runs the [release workflow](../.github/workflows/release.yml). Its read-only preparation job checks the tag, runs the [CI suite](testing.md#reproduce-the-ci-checks) and uploads the versioned files as an artifact for 14 days.
+
+To publish, run **Release ChromaSDR** manually against the release tag and enable **publish**. The job uses the `release` environment. Only that job receives `contents: write`. It downloads the files prepared in the same run and calls `scripts/release.sh --version X.Y.Z --publish-prepared`. The script checks both archive hashes against `SHA256SUMS` and compares the commit embedded in the source archive with the checked-out tag before publishing those files. The workflow skips forks and rejects branch selections before building.
+
+## Signing and Gatekeeper
+
+The default release is ad-hoc signed when `codesign` is available, then verified with `codesign --verify --strict`. Without `codesign`, the app is rebuilt from source and left unsigned. Ad-hoc signing proves only that the bundle has not changed since it was signed; it is not Developer ID signing and does not notarize the app.
+
+Gatekeeper may warn or block an ad-hoc or unsigned download. The release notes included in the ZIP explain the options. Users who trust the release can use **System Settings → Privacy & Security → Open Anyway**, or build from the included source. Do not describe these archives as notarized.
+
+## Optional Developer ID and notarization
+
+Run this command on the same clean tagged commit.
+
+```bash
+scripts/release.sh --version 0.1.0 --notarize
+```
+
+The script calls [scripts/notarize.sh](../scripts/notarize.sh), which reads signing credentials from the environment.
+
+| Variable | Purpose |
+|---|---|
+| `DEVELOPER_ID_APPLICATION` | Exact `Developer ID Application: Name (TEAMID)` identity in the keychain. |
+| `APPLE_TEAM_ID` | Ten-character Apple Developer team ID matching the identity. |
+| `APPLE_ID` and `APPLE_APP_SPECIFIC_PASSWORD` | Apple ID authentication mode. |
+| `APPLE_API_KEY`, `APPLE_API_KEY_ID`, and `APPLE_API_ISSUER` | App Store Connect API-key mode instead of Apple ID variables. |
+
+Choose exactly one authentication mode. Secrets are read from the environment and are not printed. The notarizer signs with the hardened runtime, submits the app and DMG to Apple, staples accepted tickets, verifies Gatekeeper assessment, and writes `dist/ChromaSDR.dmg` and `dist/ChromaSDR.zip`. `scripts/release.sh` then creates the versioned open-source archives from the notarized app.
+
+## Validation
+
+These checks run locally without creating tags or releases.
+
+```bash
+for script in scripts/*.sh Examples/PeakMeter/build.sh; do
+    bash -n "$script" || exit 1
+done
+scripts/release.sh --help
+scripts/notarize.sh --help
+scripts/release.sh --version 0.1.0 --dry-run
+```
+
+A real release also requires the package tests, a clean tagged commit, artifact checksum verification, and a clean-machine install check.
+
+## Remaining release work
+
+- Run the release workflow on a real `vX.Y.Z` tag and verify the uploaded ZIP, source tarball, and checksums.
+- Confirm a clean-machine Gatekeeper/install path for the chosen signing mode.
+- Review third-party dependency and source licensing before each release.
+- For a notarized build, verify the stapled ticket and Gatekeeper result on the downloaded archive.
