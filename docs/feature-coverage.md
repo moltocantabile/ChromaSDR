@@ -1,7 +1,7 @@
 # Feature coverage
 
-On December 24, 2026 the release matrix passed 1,161 distinct Swift cases
-on macOS 27.3.1 (arm64) with Swift 6.4.4. The 1,135 default and UI tests
+On December 24, 2026 the release matrix passed 1,162 distinct Swift cases
+on macOS 27.3.1 (arm64) with Swift 6.4.4. The 1,136 default and UI tests
 included the external Hamlib client and the Activity Atlas regression.
 Another 22 covered replay and interchange. Three cases tested live radio
 controls and one ran two receivers together for 60 seconds. All auxiliary

@@ -27,8 +27,19 @@ if [[ -e "$APP" ]]; then
   rm -rf "$APP"
 fi
 
+# Remove local object paths from the distribution copies before signing.
+# Keep the host's exported symbols for modules linked with -bundle_loader.
+strip_debug_paths() {
+  xcrun strip -S -no_code_signature_warning "$1"
+  if LC_ALL=C grep -aFq -- "$ROOT/" "$1"; then
+    printf 'Build directory remains in %s after stripping debug symbols.\n' "$(basename "$1")" >&2
+    exit 1
+  fi
+}
+
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BINARY" "$APP/Contents/MacOS/ChromaSDR"
+strip_debug_paths "$APP/Contents/MacOS/ChromaSDR"
 cp "$ROOT/assets/ChromaSDR-"{Light,Dark}.icns "$APP/Contents/Resources/"
 
 # Bind each pack to this host. The linker checks its imports and the
@@ -43,6 +54,7 @@ for name in Channels Satellite Analysis Traffic Python Control RTLOscillator; do
   module="$PACKS/$name.bundle"
   swiftc -target "$(uname -m)-apple-macos14.0" -Xlinker -bundle \
     -Xlinker -bundle_loader -Xlinker "$BINARY" "${objects[@]}" -o "$module"
+  strip_debug_paths "$module"
   if command -v codesign >/dev/null; then codesign --force --sign - "$module"; fi
 done
 

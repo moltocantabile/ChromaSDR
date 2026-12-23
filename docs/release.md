@@ -23,6 +23,8 @@ scripts/release.sh --version 0.1.0 --dry-run
 
 The dry run prints the resolved version, tag, output directory, and optional steps without building or publishing.
 
+Before signing, the build strips debug paths from the packaged executable and its plugins. Packaging fails if the checkout path is still present. The local Swift build products retain their debugging information.
+
 ### Light and dark app icons
 
 The [icon source](../assets/ChromaSDR.icon/icon.json) specifies both appearances.
