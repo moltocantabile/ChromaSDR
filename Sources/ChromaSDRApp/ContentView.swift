@@ -287,7 +287,7 @@ package struct ContentView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Picker("Layout", selection: Binding(get: { workspace.layout }, set: workspace.selectLayout)) {
+                    Picker("Layout", selection: Binding(get: { workspace.layout }, set: { workspace.selectLayout($0) })) {
                         ForEach(WorkspaceLayout.allCases) { layout in
                             Label(layout.title, systemImage: layout.symbol).tag(layout)
                         }
