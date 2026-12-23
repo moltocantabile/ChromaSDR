@@ -103,6 +103,7 @@ done
 if (( NOTARIZE )) && ! command -v codesign >/dev/null 2>&1; then
   die "--notarize requires codesign"
 fi
+[[ "$(cat "$ROOT/VERSION")" == "$VERSION" ]] || die "requested version must match VERSION"
 [[ -f "$ROOT/LICENSE" ]] || die "missing LICENSE"
 git ls-files --error-unmatch LICENSE >/dev/null 2>&1 || die "LICENSE must be committed before releasing"
 [[ -z "$(git status --porcelain)" ]] || die "working tree must be clean before releasing"
@@ -184,6 +185,7 @@ if (( ! PREPARED )); then
     SIGNING_NOTE="unsigned; codesign is unavailable"
   fi
 
+  ARCHS="$(lipo -archs "$APP/Contents/MacOS/ChromaSDR")"
   STAGE="$WORK_DIR/ChromaSDR-$VERSION-macos"
   mkdir -p "$STAGE"
   if command -v ditto >/dev/null 2>&1; then
@@ -205,7 +207,7 @@ ChromaSDR is free software under the GNU General Public License, version 3.
 The accompanying LICENSE file contains the full license. Corresponding
 source is provided in ChromaSDR-$VERSION-source.tar.gz.
 
-This build is $SIGNING_NOTE.
+This $ARCHS build is $SIGNING_NOTE.
 $GATEKEEPER_NOTE
 NOTES
 
@@ -217,8 +219,27 @@ NOTES
     (cd "$WORK_DIR" && zip -q -r "$APP_ZIP" "ChromaSDR-$VERSION-macos")
   fi
 
+  # Test the exact files a user will extract, including plugin loader paths.
+  EXTRACTED="$WORK_DIR/extracted"
+  mkdir -p "$EXTRACTED"
+  if command -v ditto >/dev/null 2>&1; then
+    ditto -x -k "$APP_ZIP" "$EXTRACTED"
+  else
+    unzip -q "$APP_ZIP" -d "$EXTRACTED"
+  fi
+  ARCHIVE_DIR="$EXTRACTED/ChromaSDR-$VERSION-macos"
+  ARCHIVED_APP="$ARCHIVE_DIR/ChromaSDR.app"
+  cmp "$ROOT/LICENSE" "$ARCHIVE_DIR/LICENSE"
+  cmp "$APP/Contents/Info.plist" "$ARCHIVED_APP/Contents/Info.plist"
+  if command -v codesign >/dev/null 2>&1; then
+    codesign --verify --deep --strict "$ARCHIVED_APP"
+  fi
+  "$ARCHIVED_APP/Contents/MacOS/ChromaSDR" --check-packs
+
   SOURCE_TARBALL="$WORK_DIR/ChromaSDR-$VERSION-source.tar.gz"
   git archive --format=tar.gz --prefix="ChromaSDR-$VERSION-source/" HEAD > "$SOURCE_TARBALL"
+  gzip -dc "$SOURCE_TARBALL" > "$WORK_DIR/source.tar"
+  [[ "$(git get-tar-commit-id < "$WORK_DIR/source.tar")" == "$HEAD_COMMIT" ]] || die "source archive commit mismatch"
 
   (
     cd "$WORK_DIR"
@@ -239,7 +260,7 @@ ChromaSDR $VERSION runs on macOS 14 or newer and uses the GPLv3 license.
 - Build from \`ChromaSDR-$VERSION-source.tar.gz\`
 - Verify both files with \`SHA256SUMS\`
 
-This build is $SIGNING_NOTE.
+This $ARCHS build is $SIGNING_NOTE.
 ${GATEKEEPER_NOTE:+$GATEKEEPER_NOTE}
 
 Run \`shasum -a 256 -c SHA256SUMS\`. The app archive includes the GPLv3 LICENSE. Build from source with \`swift build\` and \`scripts/build-app.sh\`.

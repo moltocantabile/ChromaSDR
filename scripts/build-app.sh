@@ -2,6 +2,11 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+VERSION="$(cat "$ROOT/VERSION")"
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  printf 'Expected X.Y.Z in VERSION.\n' >&2
+  exit 1
+fi
 APP="$ROOT/dist/ChromaSDR.app"
 BIN_DIR="$(cd "$ROOT" && swift build -c release --show-bin-path)"
 BINARY="$BIN_DIR/ChromaSDRHost"
@@ -62,8 +67,6 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <string>ChromaSDR</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
-  <key>CFBundleShortVersionString</key>
-  <string>0.1.0</string>
   <key>CFBundleVersion</key>
   <string>1</string>
   <key>LSMinimumSystemVersion</key>
@@ -77,6 +80,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+plutil -insert CFBundleShortVersionString -string "$VERSION" "$APP/Contents/Info.plist"
 
 for ICON in "$(plutil -extract CFBundleIconFile raw "$APP/Contents/Info.plist")" ChromaSDR-Dark.icns; do
   if ! sips -g pixelWidth "$APP/Contents/Resources/$ICON" | grep 'pixelWidth: 1024$' >/dev/null; then

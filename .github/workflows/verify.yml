@@ -26,7 +26,10 @@ jobs:
           python-version: '3.13'
       - name: Run debug, simulator and release tests
         run: scripts/verify.sh --ci
-      - name: Package and verify the app and bundled plugins
+      - name: Rehearse release packaging and test the archived app
         run: |
-          scripts/build-app.sh
-          plutil -lint dist/ChromaSDR.app/Contents/Info.plist
+          version="$(cat VERSION)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          # This tag exists only in the disposable, read-only checkout.
+          git tag --no-sign "v$version" HEAD
+          scripts/release.sh --version "$version"

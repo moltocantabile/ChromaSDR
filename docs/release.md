@@ -9,7 +9,7 @@ ChromaSDR ships under the [GNU General Public License, version 3](../LICENSE). A
 Prepare the following tools before running the script.
 
 - macOS 14 or newer with Swift 6.4 Command Line Tools or Xcode 27.
-- `git`, `swift`, `plutil`, and `shasum`.
+- `git`, `swift`, `plutil`, `lipo` and `shasum`.
 - `codesign` and `ditto` on macOS. If `codesign` is unavailable, the release script rebuilds the app bundle from the tagged commit and packages it unsigned.
 - `gh` authenticated to the target repository for `--publish` or `--publish-prepared`.
 
@@ -40,13 +40,14 @@ when macOS changes appearance. The window theme preference is independent.
 
 ### Preparing a tagged release
 
-The script requires a clean working tree and the exact tag `vX.Y.Z` at `HEAD`. It also verifies that the app bundle's `CFBundleShortVersionString` matches `X.Y.Z`. The release owner creates and pushes the tag after committing the release changes.
+Set [VERSION](../VERSION) to the three-part version number and commit it with the release changes. The build script reads that file into `CFBundleShortVersionString`. Wait for **Verify ChromaSDR** to pass on the commit. The release script checks the clean working tree, tag, commit, version file and packaged app version.
+
+For example, to prepare 0.1.0 locally and start the hosted build after it succeeds, run the following commands.
 
 ```bash
 git status --short --branch
 git tag v0.1.0
-git push origin v0.1.0
-scripts/release.sh --version 0.1.0
+scripts/release.sh --version 0.1.0 && git push origin refs/tags/v0.1.0
 ```
 
 The script refuses to run if the working tree is dirty, the tag is missing or points elsewhere, `LICENSE` is not committed, the app version differs, or the output directory already exists.
@@ -58,7 +59,7 @@ For version 0.1.0, the output directory is `dist/release/v0.1.0/`.
 - `SHA256SUMS` — checksums for both archives.
 - `ChromaSDR-0.1.0-release-notes.md` — release body with signing and Gatekeeper information.
 
-Verify the artifacts with:
+To verify the downloaded artifacts, run the checksum command in their directory.
 
 ```bash
 cd dist/release/v0.1.0
@@ -67,7 +68,7 @@ shasum -a 256 -c SHA256SUMS
 
 ### Publishing to GitHub
 
-Publishing is explicit. Use `--publish` instead of the preparation-only command; it builds a fresh artifact set and then creates the GitHub release:
+Use `--publish-prepared` to publish the archives you just tested locally. With an existing remote tag and a fresh output directory, `--publish` can build and publish in one step.
 
 ```bash
 scripts/release.sh --version 0.1.0 --publish
@@ -77,13 +78,17 @@ scripts/release.sh --version 0.1.0 --publish
 
 ### Publish with GitHub Actions
 
-Pushing a `vX.Y.Z` tag runs the [release workflow](../.github/workflows/release.yml). Its read-only preparation job checks the tag, runs the [CI suite](testing.md#reproduce-the-ci-checks) and uploads the versioned files as an artifact for 14 days.
+1. Push a tag matching [VERSION](../VERSION), such as `v0.1.0`. The [release workflow](../.github/workflows/release.yml) checks the tag before running the [debug, simulator and release tests](testing.md#reproduce-the-ci-checks).
+2. Download the artifact from the completed run to review the app ZIP, source archive, release notes and checksums. The files stay available for 14 days. The release script unpacks the ZIP, compares the license and app metadata, verifies the signature, loads all seven packs from the extracted app and checks the commit recorded in the source archive. The release notes identify the Mac architecture and signing method.
+3. When ready to publish, select **Actions → Release ChromaSDR → Run workflow**, choose the tag and enable **publish**. The equivalent command for 0.1.0 is `gh workflow run release.yml --ref v0.1.0 -f publish=true`.
 
-To publish, run **Release ChromaSDR** manually against the release tag and enable **publish**. The job uses the `release` environment. Only that job receives `contents: write`. It downloads the files prepared in the same run and calls `scripts/release.sh --version X.Y.Z --publish-prepared`. The script checks both archive hashes against `SHA256SUMS` and compares the commit embedded in the source archive with the checked-out tag before publishing those files. The workflow skips forks and rejects branch selections before building.
+A manual run prepares and tests a fresh artifact set. Its publishing job downloads that same set by artifact ID, verifies its digest and calls `scripts/release.sh --version X.Y.Z --publish-prepared`. This checks both archive hashes against `SHA256SUMS` and compares the source commit with the checked-out tag. Only the publishing job receives write access. A tag push alone leaves publication pending a manual run.
+
+The upstream repository restricts its `release` environment to tags matching `v*.*.*`. The workflow also enforces the numeric version format, rejects branch selections and skips forks. No Apple signing credentials are required for this path.
 
 ## Signing and Gatekeeper
 
-The default release is ad-hoc signed when `codesign` is available, then verified with `codesign --verify --strict`. Without `codesign`, the app is rebuilt from source and left unsigned. Ad-hoc signing proves only that the bundle has not changed since it was signed; it is not Developer ID signing and does not notarize the app.
+The default release is ad-hoc signed when `codesign` is available, then verified with `codesign --verify --strict`. Without `codesign`, the app is rebuilt from source and left unsigned. Ad hoc signing checks bundle integrity. It provides neither publisher identity nor notarization.
 
 Gatekeeper may warn or block an ad-hoc or unsigned download. The release notes included in the ZIP explain the options. Users who trust the release can use **System Settings → Privacy & Security → Open Anyway**, or build from the included source. Do not describe these archives as notarized.
 
