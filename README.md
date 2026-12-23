@@ -5,7 +5,14 @@
 
 # ChromaSDR
 
-ChromaSDR is a native macOS app for software-defined radio. Tune a live signal, listen to it and record the full band. Later, open the recording and retune to a different channel. Each radio gets its own pane with a spectrum, waterfall and independent controls.
+ChromaSDR is a native macOS app for software-defined radio. Listen to stereo FM and read RDS station data on one radio while a second plots aircraft from ADS-B reports. Each local or network receiver has its own spectrum and waterfall. Two independent VFOs let you tune separate channels within one receiver’s bandwidth.
+
+- **Find intermittent signals.** Scan a channel list and pause on activity. A peak trigger can save a burst with 50 ms of preceding I/Q. Compare saved spectra in Activity Atlas, measure occupied bandwidth and see which channels are busy.
+- **Track and decode.** [Predict satellite passes](docs/receiver-workspace.md#satellite-tracking) and follow a downlink with Doppler correction. Decode AX.25 packets, plot ships from AIS reports or watch an SSTV image arrive line by line.
+- **Retune a recording.** Save the full receiver span as I/Q, then replay it to hear a station you missed. On 20 or 30.72 MS/s recordings, inspect individual 802.11a/g beacons and their clock offsets.
+- **Transmit and monitor.** Preview a waveform, then send voice, packets or images through a supported transmitter. On a supported duplex radio, tune the receive and transmit panes independently. The experimental [RTL Oscillator](docs/325mhz.md) sends short text frames that a second receiver can verify by CRC.
+
+Seven feature packs ship with the app. Install native spectrum tools, control a receiver over Hamlib or the local HTTP API, or use Python to automate captures and transmission sequences.
 
 [Build and run](#build-and-run) · [Try it without a radio](#try-it-without-a-radio) · [Hardware](docs/hardware-setup.md) · [Operating guide](docs/operating.md) · [Plugins](docs/plugins.md)
 
@@ -79,6 +86,8 @@ swift run -c release ChromaSDRTests
 ```
 
 See [testing](docs/testing.md) for replay fixtures, UI checks and optional hardware tests. The [feature coverage report](docs/feature-coverage.md) and [validation log](docs/validation.md) distinguish software tests from live measurements.
+
+The [release guide](docs/release.md#publish-with-github-actions) explains version tags, archive checks and publication.
 
 For a contribution, start with the [architecture](docs/architecture.md), [open feature gaps](docs/feature-gaps.md) and [engineering guide](AGENTS.md). [Report an issue](https://github.com/moltocantabile/ChromaSDR/issues) with the steps to reproduce it, your macOS version and the radio and driver involved. Remove serial numbers, private paths and tokens from logs before sharing them.
 
