@@ -13,7 +13,7 @@ Register new suites in `Sources/ChromaSDRTests/Main.swift`. See the [handoff](HA
 
 ## Reproduce the CI checks
 
-[Verify ChromaSDR](../.github/workflows/verify.yml) runs on branch pushes, pull requests and manual dispatch. The macOS 26 job uses CPython 3.13. To repeat the job locally, put a framework or shared-library build of Python on your path and run the following commands.
+[Verify ChromaSDR](../.github/workflows/verify.yml) runs on branch pushes, pull requests and manual dispatch. The Xcode 27 runner uses CPython 3.13. To repeat the job locally, put a framework or shared-library build of Python on your path and run the following commands.
 
 ```sh
 scripts/verify.sh --ci

@@ -127,7 +127,7 @@ package struct DuplexPane: View {
     private var header: some View {
         HStack(spacing: 8) {
             Picker("Radio", selection: Binding(
-                get: { controller.selectedRadio?.id ?? "" }, set: controller.selectRadio
+                get: { controller.selectedRadio?.id ?? "" }, set: { controller.selectRadio($0) }
             )) {
                 if controller.selectedRadio == nil {
                     Text(controller.radios.isEmpty ? "No transmitter" : "Choose radio…").tag("")
