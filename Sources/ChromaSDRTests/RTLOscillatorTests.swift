@@ -96,14 +96,16 @@ func rtlOscillatorTests() -> [TestCase] {
             let stub = OscillatorStub()
             let progress = OSAllocatedUnfairLock(initialState: [RTLOscillatorProgress]())
             let plan = try RTLOscillatorPlan()
-            let result = try await RTLOscillatorCoordinator().run(
+            let result = try await RTLOscillatorCoordinator(clock: symbolClock()).run(
                 serial: "fixture", plan: plan, progress: { value in progress.withLock { $0.append(value) } }
             ) { stub }
             let steps = progress.withLock { $0 }
             try expectEqual(steps.map(\.index), [0, 1, 2])
             try expectEqual(steps.map(\.programmedHz), plan.programmedHz)
             try expectEqual(steps.map(\.targetHz), plan.positionsHz)
-            try expect(steps[2].elapsedSeconds >= 0.49)
+            for (index, step) in steps.enumerated() {
+                try expectNear(step.elapsedSeconds, Double(index) * plan.symbolSeconds, tolerance: 1e-6)
+            }
             try expect(result.completedSymbols == 3 && !result.cancelled && result.standbyAccepted && result.closed)
             try expectEqual(stub.log, ["prepare", "tune", "tune", "tune", "confirm", "standby", "close"])
         },
@@ -199,12 +201,16 @@ func rtlOscillatorTests() -> [TestCase] {
     ]
 }
 
-// Advance to each scheduled edge independently of host scheduler jitter.
-private func symbolClock(delay: Double = 0) -> RTLSymbolClock {
+// UI fixtures wait for the requested duration so Stop can interrupt them.
+// Scheduler jitter must not move a simulated PLL past its next symbol.
+func symbolClock(delay: Double = 0, paced: Bool = false) -> RTLSymbolClock {
     let time = OSAllocatedUnfairLock(initialState: DispatchTime.now())
     return RTLSymbolClock(now: { time.withLock { $0 } }) { deadline, stop in
+        let previous = time.withLock { $0 }
+        let interval = paced ? previous.distance(to: deadline) : .nanoseconds(0)
+        if stop.wait(timeout: .now() + interval) == .success { return false }
         time.withLock { $0 = deadline + delay }
-        return stop.wait(timeout: .now()) != .success
+        return true
     }
 }
 

@@ -103,7 +103,7 @@ private func exerciseOscillator() async throws {
     guard let session = workspace.activeSession, let peer = other.activeSession else {
         throw TestFailure("Missing RTL fixture session")
     }
-    let coordinator = RTLOscillatorCoordinator()
+    let coordinator = RTLOscillatorCoordinator(clock: symbolClock(paced: true))
     let run: RTLOscillatorController.Run = { _, plan, progress in
         try await coordinator.run(serial: "test-oscillator", plan: plan, progress: progress) {
             OscillatorSheetDriver()
@@ -183,7 +183,7 @@ private func exerciseOscillatorPanel() async throws {
     try expectEqual(session.configuration.centerFrequency, center)
     try expect(host.fittingSize.width <= 600 && host.fittingSize.height <= 720)
     try await waitForWorkspace("Panel clipped listener") { host.bounds.height >= host.fittingSize.height - 1 }
-    let coordinator = RTLOscillatorCoordinator()
+    let coordinator = RTLOscillatorCoordinator(clock: symbolClock(paced: true))
     func begin(_ at: Int = #line) async throws {
         controller.start(try RTLOscillatorPlan(message: "OK"), device: oscillatorFixture, session: session,
                          workspace: workspace) { _, plan, progress in
@@ -307,7 +307,7 @@ private func oscillatorTransmitter() async throws {
     guard let session = workspace.activeSession, let ctl = session.oscillator as? RTLOscillatorController else {
         throw TestFailure("Missing RTL pack")
     }
-    let coordinator = RTLOscillatorCoordinator()
+    let coordinator = RTLOscillatorCoordinator(clock: symbolClock(paced: true))
     ctl.runner = { _, plan, progress in
         try await coordinator.run(serial: "fixture", plan: plan, progress: progress) { OscillatorSheetDriver() }
     }
