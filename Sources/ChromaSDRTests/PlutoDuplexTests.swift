@@ -419,6 +419,26 @@ private func plutoStreamTests() -> [TestCase] {
     ]
 }
 
+private func libiioBindingTest() -> TestCase {
+    let paths = PlutoSDR.libraryPaths
+    let explicit = ProcessInfo.processInfo.environment["LIBIIO_PATH"]?.hasPrefix("/") == true
+    if explicit || paths.contains(where: { FileManager.default.fileExists(atPath: $0) }) {
+        return TestCase(name: "installed libiio binds low-level TX symbols without opening hardware") {
+            let library = try DynamicLibrary(paths: paths, name: "libiio")
+            _ = try IIOLibrary(library: library)
+        }
+    }
+    return TestCase(name: "absent libiio reports the searched driver paths without opening hardware") {
+        do {
+            _ = try DynamicLibrary(paths: paths, name: "libiio")
+            throw TestFailure("Loaded libiio without an installed driver")
+        } catch SDRError.libraryMissing(let message) {
+            try expect(message.contains("libiio"))
+            for path in paths { try expect(message.contains(path)) }
+        }
+    }
+}
+
 public func plutoDuplexTests() -> [TestCase] {
     plutoLiveStreamTests() + plutoStreamTests() + [
         TestCase(name: "duplex probe verifies identity and checked shutdown without sending") {
@@ -942,10 +962,7 @@ public func plutoDuplexTests() -> [TestCase] {
             try expectEqual(backend.recordedKillCount, 1)
             try expect(backend.recordedCalls.contains("destroyContext"))
         },
-        TestCase(name: "installed libiio binds low-level TX symbols without opening hardware") {
-            let library = try DynamicLibrary(paths: PlutoSDR.libraryPaths, name: "libiio")
-            _ = try IIOLibrary(library: library)
-        },
+        libiioBindingTest(),
         TestCase(name: "pluto process lease rejects duplicate URI and serial owners") {
             let uri = "ip:192.0.2.\(UUID().hashValue % 200 + 1)"
             let serial = UUID().uuidString
