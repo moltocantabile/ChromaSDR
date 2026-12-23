@@ -6,16 +6,7 @@ The [feature coverage report](feature-coverage.md) lists the software checks. Fo
 
 On December 24, 2026, the signed release app received FM at 100 MHz from a local RTL-SDR. All seven feature packs were loaded. A single pane showed a 2.048 MS/s span, the waterfall and a 2,048-bin Hann FFT with eight-frame averaging. Audio was off. The software test suite was running in another process.
 
-Each window contains 30 readings about two seconds apart from the same process. The second window started about 90 seconds after the first began. The app continued receiving between windows.
-
-| Measurement | First window | Second window |
-| --- | ---: | ---: |
-| Median physical footprint | 108 MB | 86 MB |
-| Physical footprint range | 92–108 MB | 85–86 MB |
-| Readings below 100 MB | 4/30 | 30/30 |
-| Median RSS | 191.2 MiB | 120.7 MiB |
-
-The process peak from `footprint` was 139 MB. A 16 MB large allocation seen early in reception later disappeared. The measurements show a sustained interval below 100 MB of physical footprint, with higher startup and resident memory costs. See [325 MHz text](325mhz.md) for the separate live transmission tests.
+The first window of 30 readings about two seconds apart had a median physical footprint of 108 MB, range 92–108 MB, and a peak of 139 MB since launch. Median RSS was 191.2 MiB. The receiver later reported an RTL read timeout (-7). The exact stop time is unknown. A later 86 MB measurement therefore cannot establish live memory use. See [325 MHz text](325mhz.md) for separate transmission tests.
 
 ## Sampling clock trials
 

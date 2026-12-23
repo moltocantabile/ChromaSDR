@@ -8,7 +8,7 @@ Read [AGENTS.md](../AGENTS.md) for the workflow and [CONTEXT.md](../CONTEXT.md) 
 - The [325 MHz link](325mhz.md) recovered 10/10 consecutive frames at 250 ms per symbol and 6/6 at 187.5 ms in a separate run. The R820T/2 keys both its LO and a nearby clock line. The listener derives timing from I/Q and checks each CRC-16 independently. The faster setting is experimental. Keep fixed-reference trials separate when measuring LO-only performance.
 - The [legacy OFDM tracker](validation.md#sampling-clock-trials) recovered 24/24 synthetic frames across four rates. Dense 54 Mb/s input still exceeds standalone decoding throughput.
 - The [driver search paths](hardware-setup.md#driver-locations) support custom prefixes and absolute library paths. A shared `DuplexRadio` owns paired RX and TX where the backend supports it.
-- The [live memory test](validation.md#live-memory-with-seven-packs) measured median physical footprints of 108 MB and 86 MB in two one-minute windows. RSS remained above 100 MiB.
+- The [live memory test](validation.md#live-memory-with-seven-packs) measured a median physical footprint of 108 MB in the first window. An RTL read timeout left the second window inconclusive.
 
 ## Earlier measurements and workflows
 

@@ -1,6 +1,7 @@
 import AVFAudio
 import ChromaSDRCore
 import Foundation
+import os
 
 public enum WAVPlaybackError: LocalizedError, Sendable {
     case notWAV
@@ -123,20 +124,14 @@ public actor WAVPlaybackReader {
         try file.read(into: input)
         guard input.frameLength > 0 else { return nil }
         guard input.format == inputFormat else { throw WAVPlaybackError.conversionFailed }
-        var suppliedInput = false
-        var suppliedEndOfStream = false
         let atEnd = file.framePosition == file.length
+        // The converter can request input several times for one output buffer.
+        // Offer this chunk once, then signal EOF once on the final chunk.
+        let next = OSAllocatedUnfairLock(initialState: AVAudioConverterInputStatus.haveData)
         let status = converter.convert(to: output, error: nil) { _, outStatus in
-            if suppliedInput {
-                if atEnd && !suppliedEndOfStream {
-                    suppliedEndOfStream = true
-                    outStatus.pointee = .endOfStream
-                } else {
-                    outStatus.pointee = .noDataNow
-                }
-            } else {
-                suppliedInput = true
-                outStatus.pointee = .haveData
+            outStatus.pointee = next.withLock { state in
+                defer { state = state == .haveData && atEnd ? .endOfStream : .noDataNow }
+                return state
             }
             return input
         }

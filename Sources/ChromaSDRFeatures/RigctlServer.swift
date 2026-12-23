@@ -104,7 +104,7 @@ package struct RigctlLineParser: Sendable {
         }
         buffer.append(data)
         let parts = buffer.split(separator: 0x0A, omittingEmptySubsequences: false)
-        buffer = parts.last.map(Data.init) ?? Data()
+        buffer = parts.last.map { Data($0) } ?? Data()
         var lines: [String] = []
         for part in parts.dropLast() {
             let lineData = part.last == 0x0D ? part.dropLast() : part[...]
