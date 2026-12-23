@@ -489,6 +489,9 @@ private final class RTLHandle: RTLDeviceIO, @unchecked Sendable {
             if result == -1 {
                 throw SDRError.disconnected
             }
+            if result == -7 {
+                throw SDRError.io("RTL-SDR USB read timed out (-7). Reconnect the tuner, refresh devices and start again.")
+            }
             throw SDRError.io("RTL-SDR read failed (\(result)).")
         }
         guard count >= 0, Int(count) <= buffer.count else {

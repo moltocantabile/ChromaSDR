@@ -4,6 +4,12 @@ import Foundation
 
 func featurePackTests() -> [TestCase] {
     var tests = [
+        TestCase(name: "Dock icon follows the macOS interface style with a light fallback") {
+            try expectEqual(AppIcon(systemStyle: "Dark").rawValue, "ChromaSDR-Dark")
+            for style in [nil, "Light", "Unknown"] {
+                try expectEqual(AppIcon(systemStyle: style).rawValue, "ChromaSDR-Light")
+            }
+        },
         TestCase(name: "feature packs enable all by default and persist a core-only launch") {
             try await MainActor.run {
                 let key = "ChromaSDR.Tests.\(UUID())"

@@ -13,8 +13,47 @@ package final class WorkspaceTerminationOwner {
     }
 }
 
+package enum AppIcon: String {
+    case light = "ChromaSDR-Light"
+    case dark = "ChromaSDR-Dark"
+
+    package init(systemStyle: String?) {
+        self = systemStyle == "Dark" ? .dark : .light
+    }
+}
+
 @MainActor
 final class AppTerminationDelegate: NSObject, NSApplicationDelegate {
+    private var currentIcon: AppIcon = .light // CFBundleIconFile
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Icon Composer catalogs already follow the system's icon appearance.
+        if #available(macOS 26, *), Bundle.main.object(forInfoDictionaryKey: "CFBundleIconName") != nil {
+            return
+        }
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(refreshIcon(_:)),
+            name: Notification.Name("AppleInterfaceThemeChangedNotification"), object: nil
+        )
+        refreshIcon(notification)
+    }
+
+    @objc private func refreshIcon(_ notification: Notification) {
+        // A window theme override changes NSApp.effectiveAppearance. Read the
+        // global style so the Dock continues to follow the rest of macOS.
+        let system = UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)
+        let icon = AppIcon(systemStyle: system?["AppleInterfaceStyle"] as? String)
+        guard icon != currentIcon else { return }
+        if icon == .light {
+            NSApp.applicationIconImage = nil
+        } else {
+            guard let url = Bundle.main.url(forResource: icon.rawValue, withExtension: "icns"),
+                  let image = NSImage(contentsOf: url) else { return }
+            NSApp.applicationIconImage = image
+        }
+        currentIcon = icon
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let workspaces = WorkspaceTerminationOwner.shared.workspaces
         // Quench every live window before waiting for any one workspace to drain.

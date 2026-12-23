@@ -24,7 +24,7 @@ fi
 
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BINARY" "$APP/Contents/MacOS/ChromaSDR"
-cp "$ROOT/assets/ChromaSDR.icns" "$APP/Contents/Resources/"
+cp "$ROOT/assets/ChromaSDR-"{Light,Dark}.icns "$APP/Contents/Resources/"
 
 # Bind each pack to this host. The linker checks its imports and the
 # dynamic loader resolves them to the single copy of the app's Swift types.
@@ -51,7 +51,7 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
   <key>CFBundleExecutable</key>
   <string>ChromaSDR</string>
   <key>CFBundleIconFile</key>
-  <string>ChromaSDR.icns</string>
+  <string>ChromaSDR-Light.icns</string>
   <key>CFBundleIdentifier</key>
   <string>local.chromasdr.app</string>
   <key>CFBundleInfoDictionaryVersion</key>
@@ -78,10 +78,28 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-ICON="$(plutil -extract CFBundleIconFile raw "$APP/Contents/Info.plist")"
-if ! sips -g pixelWidth "$APP/Contents/Resources/$ICON" | grep 'pixelWidth: 1024$' >/dev/null; then
-  printf 'The app icon must include a 1024-pixel representation.\n' >&2
-  exit 1
+for ICON in "$(plutil -extract CFBundleIconFile raw "$APP/Contents/Info.plist")" ChromaSDR-Dark.icns; do
+  if ! sips -g pixelWidth "$APP/Contents/Resources/$ICON" | grep 'pixelWidth: 1024$' >/dev/null; then
+    printf '%s must include a 1024-pixel representation.\n' "$ICON" >&2
+    exit 1
+  fi
+done
+
+# Xcode 26+ can embed both appearances for Finder and the Dock. Keep
+# the full ICNS files for older systems and Command Line Tools builds.
+developer="${DEVELOPER_DIR:-$(xcode-select -p)}"
+if [[ -z "${DEVELOPER_DIR:-}" && ! -x "$developer/usr/bin/actool" ]]; then
+  developer="/Applications/Xcode.app/Contents/Developer"
+fi
+if DEVELOPER_DIR="$developer" xcrun --find ictool >/dev/null 2>&1; then
+  catalog="$(mktemp -d)"
+  trap 'rm -rf "$catalog"' EXIT
+  DEVELOPER_DIR="$developer" xcrun actool "$ROOT/assets/ChromaSDR.icon" \
+    --compile "$catalog" --app-icon ChromaSDR --platform macosx --target-device mac \
+    --minimum-deployment-target 14.0 --output-partial-info-plist "$catalog/icons.plist" \
+    --output-format human-readable-text
+  cp "$catalog/Assets.car" "$APP/Contents/Resources/"
+  plutil -insert CFBundleIconName -string ChromaSDR "$APP/Contents/Info.plist"
 fi
 
 # Seal the completed local bundle, including its Info.plist.

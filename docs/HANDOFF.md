@@ -4,11 +4,11 @@ Read [AGENTS.md](../AGENTS.md) for the workflow and [CONTEXT.md](../CONTEXT.md) 
 
 ## Current checks
 
-- The [software matrix](feature-coverage.md) passed 1,156 distinct cases on the updated release build. A separate on-screen check caught a freeze in Activity Atlas. After the layout fix, the app opened and closed the sheet idle and during rtl_tcp reception, saved four traces and compared a reference.
+- The [release matrix](feature-coverage.md) passed 1,161 distinct cases, including the live receiver checks. A separate on-screen check caught a freeze in Activity Atlas. After the layout fix, the app opened and closed the sheet idle and during rtl_tcp reception, saved four traces and compared a reference.
 - The [325 MHz link](325mhz.md) recovered 10/10 consecutive frames at 250 ms per symbol and 6/6 at 187.5 ms in a separate run. The R820T/2 keys both its LO and a nearby clock line. The listener derives timing from I/Q and checks each CRC-16 independently. The faster setting is experimental. Keep fixed-reference trials separate when measuring LO-only performance.
 - The [legacy OFDM tracker](validation.md#sampling-clock-trials) recovered 24/24 synthetic frames across four rates. Dense 54 Mb/s input still exceeds standalone decoding throughput.
 - The [driver search paths](hardware-setup.md#driver-locations) support custom prefixes and absolute library paths. A shared `DuplexRadio` owns paired RX and TX where the backend supports it.
-- The [live memory test](validation.md#live-memory-with-seven-packs) measured a median physical footprint of 108 MB in the first window. An RTL read timeout left the second window inconclusive.
+- The [live memory test](validation.md#live-memory-with-seven-packs) measured median physical footprints of 114 MB in the early window and 94 MB after warmup. Median RSS after warmup was 153.3 MiB.
 
 ## Earlier measurements and workflows
 

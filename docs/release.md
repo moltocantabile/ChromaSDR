@@ -8,7 +8,7 @@ ChromaSDR ships under the [GNU General Public License, version 3](../LICENSE). A
 
 Prepare the following tools before running the script.
 
-- macOS 14 or newer with Apple Swift 6 Command Line Tools or Xcode.
+- macOS 14 or newer with Swift 6.4 Command Line Tools or Xcode 27.
 - `git`, `swift`, `plutil`, and `shasum`.
 - `codesign` and `ditto` on macOS. If `codesign` is unavailable, the release script rebuilds the app bundle from the tagged commit and packages it unsigned.
 - `gh` authenticated to the target repository for `--publish` or `--publish-prepared`.
@@ -22,6 +22,21 @@ scripts/release.sh --version 0.1.0 --dry-run
 ```
 
 The dry run prints the resolved version, tag, output directory, and optional steps without building or publishing.
+
+### Light and dark app icons
+
+The [icon source](../assets/ChromaSDR.icon/icon.json) specifies both appearances.
+Both use the same waveform layer from the light artwork. Only the background changes.
+When Icon Composer tools are available, the build script compiles the source
+into the app’s asset catalog. macOS 26 and later can pick the matching icon
+for Finder and the Dock. The script checks the selected toolchain first and
+then the standard Xcode installation if Command Line Tools are selected.
+Set `DEVELOPER_DIR` to select another Xcode for this build.
+
+Both [light](../assets/ChromaSDR-Light.icns) and [dark](../assets/ChromaSDR-Dark.icns)
+icon sets ship in every bundle. Older systems and builds without an asset
+catalog use the light Finder icon. The running app switches its Dock icon
+when macOS changes appearance. The window theme preference is independent.
 
 ### Preparing a tagged release
 

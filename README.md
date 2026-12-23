@@ -1,4 +1,7 @@
-<img src="assets/ChromaSDR.png" alt="" width="96" align="right">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/ChromaSDR-Dark.png">
+  <img src="assets/ChromaSDR-Light.png" alt="" width="96" align="right">
+</picture>
 
 # ChromaSDR
 
@@ -8,7 +11,7 @@ ChromaSDR is a native macOS app for software-defined radio. Tune a live signal, 
 
 ## Build and run
 
-Use macOS 14 or later with Apple Swift 6 from Command Line Tools or Xcode. Install a [driver](docs/hardware-setup.md) for each local radio you plan to use. You can start with a recording or a network source.
+Use macOS 14 or later with Apple Swift 6.4 from Command Line Tools or Xcode 27. Install a [driver](docs/hardware-setup.md) for each local radio you plan to use. You can start with a recording or a network source.
 
 ```sh
 git clone https://github.com/moltocantabile/ChromaSDR.git

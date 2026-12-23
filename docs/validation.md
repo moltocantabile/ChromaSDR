@@ -4,9 +4,16 @@ The [feature coverage report](feature-coverage.md) lists the software checks. Fo
 
 ## Live memory with seven packs
 
-On December 24, 2026, the signed release app received FM at 100 MHz from a local RTL-SDR. All seven feature packs were loaded. A single pane showed a 2.048 MS/s span, the waterfall and a 2,048-bin Hann FFT with eight-frame averaging. Audio was off. The software test suite was running in another process.
+On December 24, 2026 the signed release app received FM at 100 MHz from a local RTL-SDR. All seven feature packs were loaded. One pane showed a 2.048 MS/s span, a waterfall and a 2,048-bin Hann FFT with eight-frame averaging. Audio was off. Each measurement window contains 30 samples taken about two seconds apart, using macOS `footprint` and `ps`.
 
-The first window of 30 readings about two seconds apart had a median physical footprint of 108 MB, range 92–108 MB, and a peak of 139 MB since launch. Median RSS was 191.2 MiB. The receiver later reported an RTL read timeout (-7). The exact stop time is unknown. A later 86 MB measurement therefore cannot establish live memory use. See [325 MHz text](325mhz.md) for separate transmission tests.
+| Time since launch | Physical footprint, median (range) | Readings below 100 MB | Median RSS |
+| --- | ---: | ---: | ---: |
+| 13–72 s | 114 MB (94–120 MB) | 4/30 | 182.9 MiB |
+| 151–210 s | 94 MB (94–94 MB) | 30/30 | 153.3 MiB |
+
+The spectrum and floor updated before and after each window. Reception continued between windows. The reported peak was 138 MB. The local test suite ran in another process during the first window. Early in the run, `vmmap` showed a 16 MB empty malloc region still resident. It later disappeared. A separate experiment asking the allocator to release unused pages after the waterfall filled still measured a 109 MB first-minute median. The app keeps all 512 full-precision rows.
+
+An earlier session ended with a USB read timeout (-7). The standalone probe reproduced the timeout. A volatile USB reset of the affected tuner restored reception. The repeat probe delivered 25,460,736 samples without indexed gaps. In two later checks, returning to RTL reception after a completed [keyed text frame](325mhz.md) and after a missed transmit deadline each produced fresh samples with zero indexed gaps. The cause of the earlier timeout remains unknown.
 
 ## Sampling clock trials
 

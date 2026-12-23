@@ -1,10 +1,11 @@
 # Feature coverage
 
-On December 24, 2026 the release matrix passed 1,156 distinct Swift cases
-on macOS 27.3.1 (arm64) with Swift 6.4.4. The 1,134 default and UI tests
+On December 24, 2026 the release matrix passed 1,161 distinct Swift cases
+on macOS 27.3.1 (arm64) with Swift 6.4.4. The 1,135 default and UI tests
 included the external Hamlib client and the Activity Atlas regression.
-Another 22 covered replay and interchange. All auxiliary audio, oscillator,
-analysis and stress checks passed.
+Another 22 covered replay and interchange. Three cases tested live radio
+controls and one ran two receivers together for 60 seconds. All auxiliary
+audio, oscillator, analysis, recording and stress checks passed.
 
 ## Repeat the checks
 
@@ -21,12 +22,16 @@ CHROMASDR_TOOL_FIXTURE="$PWD/dist/PeakMeter.bundle" \
   scripts/test-matrix.sh --bin-dir .build/release --logs dist/validation
 ```
 
+With both an RTL-SDR and a Pluto connected, append `--hardware 60` to
+the last command to include the four hardware cases and live recording checks.
+
 ## What ran
 
 | Area | Method and observations |
 | --- | --- |
 | Settings and extension loading | Opened General and Plugins on the desktop and checked all seven packs enabled. Automated cases exercised core-only persistence, missing and incompatible packs, and installation, opening and removal of the signed Peak Meter tool in isolation. |
 | Receiver and display | Used a local rtl_tcp server streaming recorded I/Q at 2.048 MS/s. Verified live analysis, setting and clearing a reference, filter and I/Q controls, zoom, pan and reset. Offscreen checks covered spectrum clicks and drags, numeric entry, receiver focus, resizing, scanner control and dual VFO state. |
+| Live receivers | Tuned both radios independently, then streamed WFM concurrently for 60 seconds. Both streams reported zero indexed gaps and zero drops. A separate two-cycle recording check verified all four files and accounted for all 16,580,608 samples. |
 | Connections and recording | Exercised SpyServer, rtl_tcp and SoapySDR fixtures, including bad selections, retunes, failures and disconnects. The simulator recorded and verified four files across two sessions and two cycles with no reported gaps or drops. |
 | Playback and formats | Used the native file picker on a 20-second I/Q recording centered at 103.7175 MHz. Paused, tuned, changed WFM audio options, sought, rewound, centered and closed playback. Tested empty and damaged libraries and replayed WAV and I/Q offscreen. Independent readers checked three SigMF formats and two WAV formats. PCM16 round-trip changed three of 262,150 words at the negative endpoint. |
 | Audio and decoders | Ran mono, stereo, WFM stereo and UDP audio probes. Cambridge replay recovered three stations and counted 81,720 RDS groups with zero errors over two hours of replayed samples. WA8LMF audio, NO-84 satellite I/Q and three SSTV replays passed. NO-84 matched all eight Dire Wolf frames. Synthetic cases included Morse, DTMF, POCSAG, APRS and OFDM. |
@@ -57,8 +62,8 @@ worked. The new offscreen case passed separately.
 
 ## Limits
 
-The software matrix used simulated radios and recordings. See the
-[325 MHz trials](325mhz.md) for live transmissions and
-[validation notes](validation.md) for receiver measurements. Audio checks covered rendered samples and
-transport. They did not assess speaker sound quality. Plugin installation
+The hardware matrix covers reception. The [325 MHz trials](325mhz.md)
+report separate live transmissions. The [validation notes](validation.md)
+give receiver measurements. Audio checks covered rendered samples and
+transport, leaving speaker sound quality unassessed. Plugin installation
 tests used an isolated store to preserve the local installation.
