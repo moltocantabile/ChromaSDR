@@ -110,13 +110,26 @@ func rtlOscillatorTests() -> [TestCase] {
         TestCase(name: "RTL oscillator holds repeated symbols and checks the final lock before close") {
             let plan = try RTLOscillatorPlan(message: "A", symbolSeconds: 1 / 32, toneCount: 8)
             let stub = OscillatorStub(.finalLock)
+            let coordinator = RTLOscillatorCoordinator(clock: symbolClock())
             do {
-                _ = try await RTLOscillatorCoordinator().run(serial: "fixture", plan: plan) { stub }
+                _ = try await coordinator.run(serial: "fixture", plan: plan) { stub }
                 throw TestFailure("Missed final PLL loss")
             } catch SDRError.io(let message) { try expectEqual(message, "Lost terminal lock") }
             let transitions = zip(plan.positionsHz, plan.positionsHz.dropFirst()).filter { $0 != $1 }.count
             try expectEqual(stub.log.filter { $0 == "tune" }.count, transitions + 1)
             try expectEqual(Array(stub.log.suffix(3)), ["confirm", "standby", "close"])
+        },
+        TestCase(name: "RTL oscillator skips a late retune and closes at the half-symbol deadline") {
+            let plan = try RTLOscillatorPlan(symbolSeconds: 1 / 32)
+            let stub = OscillatorStub()
+            let coordinator = RTLOscillatorCoordinator(clock: symbolClock(delay: plan.symbolSeconds / 2))
+            do {
+                _ = try await coordinator.run(serial: "fixture", plan: plan) { stub }
+                throw TestFailure("Transmitted a late symbol")
+            } catch SDRError.io(let message) {
+                try expect(message.contains("Missed the next RTL symbol"))
+            }
+            try expectEqual(stub.log, ["prepare", "tune", "standby", "close"])
         },
         TestCase(name: "RTL oscillator handles startup, lock, tuning stall and shutdown failures") {
             for fault in [Fault.prepare, .tune, .mismatch, .stall, .standby, .close] {
@@ -184,6 +197,15 @@ func rtlOscillatorTests() -> [TestCase] {
             }
         },
     ]
+}
+
+// Advance to each scheduled edge independently of host scheduler jitter.
+private func symbolClock(delay: Double = 0) -> RTLSymbolClock {
+    let time = OSAllocatedUnfairLock(initialState: DispatchTime.now())
+    return RTLSymbolClock(now: { time.withLock { $0 } }) { deadline, stop in
+        time.withLock { $0 = deadline + delay }
+        return stop.wait(timeout: .now()) != .success
+    }
 }
 
 private enum Fault: Sendable { case prepare, tune, mismatch, stall, standby, close, finalLock }

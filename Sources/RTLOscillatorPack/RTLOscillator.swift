@@ -163,6 +163,25 @@ public enum RTLOscillator {
     @discardableResult public static func shutdown() -> Bool { coordinator.shutdown() }
 }
 
+package struct RTLSymbolClock: Sendable {
+    package let now: @Sendable () -> DispatchTime
+    package let waitUntil: @Sendable (DispatchTime, DispatchSemaphore) -> Bool
+
+    package init(now: @escaping @Sendable () -> DispatchTime,
+                 waitUntil: @escaping @Sendable (DispatchTime, DispatchSemaphore) -> Bool) {
+        self.now = now
+        self.waitUntil = waitUntil
+    }
+
+    package static let realtime = Self(now: { .now() }) { deadline, stop in
+        // Semaphore waits can coalesce by several ms. Limit the precise,
+        // non-interruptible part of each wait to the final 5 ms.
+        if stop.wait(timeout: deadline - 0.005) == .success { return false }
+        mach_wait_until(deadline.rawValue)
+        return stop.wait(timeout: .now()) != .success
+    }
+}
+
 package final class RTLOscillatorCoordinator: Sendable {
     private final class Run: Sendable {
         let stop = DispatchSemaphore(value: 0)
@@ -175,7 +194,11 @@ package final class RTLOscillatorCoordinator: Sendable {
         var unconfirmed: Set<String> = []
     }
     private let runs = OSAllocatedUnfairLock(initialState: Registry())
-    package init() {}
+    private let clock: RTLSymbolClock
+
+    package init(clock: RTLSymbolClock = .realtime) {
+        self.clock = clock
+    }
 
     package func run(
         serial: String, plan: RTLOscillatorPlan,
@@ -191,14 +214,14 @@ package final class RTLOscillatorCoordinator: Sendable {
         }
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { reply in
-                DispatchQueue.global(qos: .userInitiated).async { [runs] in
+                DispatchQueue.global(qos: .userInitiated).async { [runs, clock] in
                     var cleanup: Bool?
                     let result = Result {
                         if request.stop.wait(timeout: .now()) == .success { throw CancellationError() }
                         let driver = try open()
                         let transmission = Result {
                             try driver.prepare()
-                            return try Self.send(plan, driver: driver, stop: request.stop, progress: progress)
+                            return try Self.send(plan, driver: driver, clock: clock, stop: request.stop, progress: progress)
                         }
                         let standby = driver.standby()
                         let closed = driver.close()
@@ -225,10 +248,10 @@ package final class RTLOscillatorCoordinator: Sendable {
     }
 
     private static func send(
-        _ plan: RTLOscillatorPlan, driver: any RTLOscillatorIO, stop: DispatchSemaphore,
+        _ plan: RTLOscillatorPlan, driver: any RTLOscillatorIO, clock: RTLSymbolClock, stop: DispatchSemaphore,
         progress: @Sendable (RTLOscillatorProgress) -> Void
     ) throws -> RTLOscillatorReport {
-        var start = DispatchTime.now()
+        var start = clock.now()
         var completed = 0
         var lastHz: Double?
         var lastTargetHz: Double?
@@ -249,22 +272,22 @@ package final class RTLOscillatorCoordinator: Sendable {
             let edge = start + Double(completed) * plan.symbolSeconds
             let startup = plan.reference == .off ? 0.125 : 0.4
             let settledBy = edge + (completed == 0 ? max(startup, plan.symbolSeconds / 2) : 0.85 * plan.symbolSeconds)
-            if completed > 0 && DispatchTime.now() >= edge + plan.symbolSeconds / 2 {
+            if completed > 0 && clock.now() >= edge + plan.symbolSeconds / 2 {
                 throw SDRError.io("Missed the next RTL symbol. Choose a slower rate.")
             }
             // Consecutive identical symbols hold the locked PLL without a retune.
             let programmed: Double
             if lastTargetHz == target, let lastHz {
                 programmed = lastHz
-                if DispatchTime.now() >= checked + 0.5 {
+                if clock.now() >= checked + 0.5 {
                     try driver.confirm(programmedHz: lastHz)
-                    checked = .now()
+                    checked = clock.now()
                 }
             } else {
                 programmed = try driver.tune(targetHz: target)
-                checked = .now()
+                checked = clock.now()
             }
-            let now = DispatchTime.now()
+            let now = clock.now()
             guard now < settledBy else {
                 let ms = Double(now.uptimeNanoseconds - edge.uptimeNanoseconds) / 1e6
                 throw SDRError.io("RTL symbol \(index + 1) settled \(String(format: "%.2f", ms)) ms late. Choose a slower rate.")
@@ -280,11 +303,7 @@ package final class RTLOscillatorCoordinator: Sendable {
             let change = completed + 1 != total && plan.positionsHz[(index + 1) % count] != target
             let lead = change ? min(driver.writeSeconds, 0.35 * plan.symbolSeconds) : 0
             let deadline = start + (completed + 1 == total ? end ?? 0 : Double(completed + 1) * plan.symbolSeconds - lead)
-            // Semaphore waits can coalesce by several ms. Limit the precise,
-            // non-interruptible part of each wait to the final 5 ms.
-            if stop.wait(timeout: deadline - 0.005) == .success { break }
-            mach_wait_until(deadline.rawValue)
-            if stop.wait(timeout: .now()) == .success { break }
+            if !clock.waitUntil(deadline, stop) { break }
             completed += 1
         }
         if completed == total, let lastHz {
