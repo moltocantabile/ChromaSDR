@@ -32,6 +32,8 @@ ChromaSDR copies the tool into `~/Library/Application Support/ChromaSDR/PlugIns/
 
 ## Choose an extension interface
 
+The [plugin development guide](plugin-development.md) includes a Peak Meter tutorial, the API 1 reference and a complete example of an included Swift pack.
+
 - A [native tool](architecture.md#installable-tools) is a signed, single-file API 1 bundle. It can display the selected receiver’s spectrum in an AppKit window. See [Peak Meter](../Examples/PeakMeter) for a complete example.
 - An [included pack](architecture.md#feature-packs) works with Swift types in the host. Build it with the app to add a pane, decoder controls or another service that needs those types.
 - A [SoapySDR device module](hardware-setup.md#soapysdr) adds support for a radio. Install it alongside SoapySDR, then choose **Connect Radio…**.

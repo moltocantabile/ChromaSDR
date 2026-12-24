@@ -69,6 +69,8 @@ Each pack supplies typed factories to [FeaturePacks](../Sources/ChromaSDRApp/Fea
 
 These are trusted, build-matched Swift modules. The C entry point transfers one retained factory object to the host. Its version covers the Swift contract and must change when the binary interface changes. Rebuild the entire app together. Removing a bundled pack changes its per-user installation state. The signed originals stay sealed in the app for reinstallation.
 
+The [plugin development guide](plugin-development.md) walks through the native tool ABI and adds a Swift panel to both launch paths.
+
 To add an in-tree pack, use [ChannelsPack](../Sources/ChannelsPack/Registration.swift) as a small example.
 
 1. Add a stable `PackID`, summary and typed content case. Give the host an optional factory and a control that appears when the factory is present.

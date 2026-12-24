@@ -71,6 +71,8 @@ Open **ChromaSDR → Settings…** with **⌘,**. **General** sets the theme and
 
 Choose **Core Only** and restart to keep the basic receiver, recordings and I/Q transmitter controls. To add a native tool, choose **Plugins → Install Plugin…**. The [plugin guide](docs/plugins.md) walks through installing Peak Meter, removing tools and restoring an included pack.
 
+[Develop a plugin](docs/plugin-development.md) to build a native spectrum tool from Peak Meter, add a Swift feature pack or connect a new radio driver.
+
 ## Transmit
 
 A pane starts in **Receiver** mode with transmission off. Choose **Transmitter**, select a device and use **Preview** to inspect a signal before sending. Review the frequency, output path, gain and duration, and transmit only where authorized. A Python script can start a transmission.
