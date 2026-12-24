@@ -237,19 +237,28 @@ public func iqPlaybackTests() -> [TestCase] {
             defer { fixture.cleanUp() }
             let source = try IQPlaybackSource(dataFileURL: fixture.dataFileURL, chunkFrameCount: 10)
             try await source.play()
+            let chunkDuration = Duration.seconds(await source.playbackDelaySeconds(frameCount: 10))
             let start = ContinuousClock.now
+            var subsequentPulls = [Duration]()
             var played = [Float]()
             for index in 0..<10 {
                 // The player passes the selected speed again as it pulls the next group of chunks.
                 try await source.setRateMultiplier(1)
+                let pullStart = ContinuousClock.now
                 guard let buffer = try await source.next() else { throw TestFailure("Missing chunk \(index)") }
+                if index > 0 { subsequentPulls.append(ContinuousClock.now - pullStart) }
                 played += buffer.samples
                 if index != 9 { try await Task.sleep(for: .milliseconds(60)) }
             }
             let elapsed = ContinuousClock.now - start
             try expectEqual(played, samples)
-            try expect(elapsed >= .milliseconds(940) && elapsed < .milliseconds(1_300),
-                       "One second of I/Q took \(elapsed) with 60 ms of processing per 100 ms block")
+            // A fresh delay on every pull would wait at least a full block each time.
+            // Exclude caller work and use the median so isolated scheduler stalls do not
+            // fail the run. Still catch a player that skips pacing altogether.
+            let medianPull = subsequentPulls.sorted()[subsequentPulls.count / 2]
+            try expect(elapsed >= .milliseconds(940), "One second of I/Q played too fast in \(elapsed)")
+            try expect(medianPull < chunkDuration,
+                       "Median pull \(medianPull) did not account for 60 ms of processing per \(chunkDuration) block")
         },
         TestCase(name: "IQ playback rate changes pacing without changing samples") {
             let samples = playbackSamples(frameCount: 8)

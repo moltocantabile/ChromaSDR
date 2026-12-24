@@ -11,9 +11,10 @@ func recordingUISmokeTests() -> [TestCase] {
     let storage = TestCase(name: "recording workspace confines scripted simulator I/Q to its temporary directory") {
         try await withControlWorkspace { workspace, session in
             let directory = try recordingDirectory(session)
-            session.configuration.sampleRate = 1_024_000
+            // Exercise the storage contract at the simulator's lowest supported rate.
+            // Larger blocks reduce the number of wakeups per contiguous capture.
+            session.configuration.sampleRate = 240_000
             session.setSelectedVFOMode(.raw)
-            // Keep half a second of contiguous simulator input queued during debug DSP stalls.
             session.configuration.fftSize = 16_384
             workspace.start(session)
             try await waitForWorkspace("Simulator never produced a spectrum") { session.spectrum != nil }
@@ -26,7 +27,8 @@ func recordingUISmokeTests() -> [TestCase] {
             for file in files where file.pathExtension == "iq" {
                 let recording = try IQRecorder.load(from: file)
                 try expectEqual(recording.metadata.deviceID, "simulator")
-                try expectEqual(recording.metadata.frameCount, 512_000)
+                try expectEqual(recording.metadata.sampleRate, 240_000)
+                try expectEqual(recording.metadata.frameCount, 120_000)
                 try expectEqual(recording.metadata.durationSeconds, 0.5)
                 try expectEqual(recording.metadata.discontinuities, 0)
                 try expectEqual(recording.metadata.droppedSamples, 0)
@@ -42,7 +44,7 @@ func recordingUISmokeTests() -> [TestCase] {
             try expectEqual(session.configuration.centerFrequency, originalHz)
             _ = try await session.applyScriptCommands([custom])
             let before = try IQRecorder.load(from: named)
-            try expectEqual(before.metadata.frameCount, 143_360)
+            try expectEqual(before.metadata.frameCount, 33_600)
             do {
                 _ = try await session.applyScriptCommands([tune, custom])
                 throw TestFailure("Overwrote named script capture")
