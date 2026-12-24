@@ -42,7 +42,7 @@ when macOS changes appearance. The window theme preference is independent.
 
 ### Preparing a tagged release
 
-Set [VERSION](../VERSION) to the three-part version number and commit it with the release changes. The build script reads that file into `CFBundleShortVersionString`. Wait for **Verify ChromaSDR** to pass on the commit. The release script checks the clean working tree, tag, commit, version file and packaged app version.
+Set [VERSION](../VERSION) to `X.Y.Z` or `X.Y.Z-beta`. Add the release highlights in `docs/releases/<version>.md`, using [the first beta](releases/0.1.0-beta.md) as an example. The workflow appends download and signing details and includes the same notes in the ZIP. The build keeps the numeric part in `CFBundleShortVersionString` and the full version in `ChromaSDRReleaseVersion`. Wait for **Verify ChromaSDR** to pass on the commit. The release script checks the clean working tree, tag, commit, version file and packaged app version.
 
 For example, to prepare 0.1.0 locally and start the hosted build after it succeeds, run the following commands.
 
@@ -80,13 +80,17 @@ scripts/release.sh --version 0.1.0 --publish
 
 ### Publish with GitHub Actions
 
+For a beta, push the matching `vX.Y.Z-beta` tag and run **Release ChromaSDR** against it. Beta tags use manual dispatch for both preparation and publication. Leave **publish** off for a rehearsal. For example, `gh workflow run release.yml --ref v0.1.0-beta -f publish=true` tests and publishes the first beta as a GitHub prerelease.
+
+Stable releases also start a preparation run when you push the tag.
+
 1. Push a tag matching [VERSION](../VERSION), such as `v0.1.0`. The [release workflow](../.github/workflows/release.yml) checks the tag before running the [debug, simulator and release tests](testing.md#reproduce-the-ci-checks).
 2. Download the artifact from the completed run to review the app ZIP, source archive, release notes and checksums. The files stay available for 14 days. The release script unpacks the ZIP, compares the license and app metadata, verifies the signature, loads all seven packs from the extracted app and checks the commit recorded in the source archive. The release notes identify the Mac architecture and signing method.
 3. When ready to publish, select **Actions → Release ChromaSDR → Run workflow**, choose the tag and enable **publish**. The equivalent command for 0.1.0 is `gh workflow run release.yml --ref v0.1.0 -f publish=true`.
 
 A manual run prepares and tests a fresh artifact set. Its publishing job downloads that same set by artifact ID, verifies its digest and calls `scripts/release.sh --version X.Y.Z --publish-prepared`. This checks both archive hashes against `SHA256SUMS` and compares the source commit with the checked-out tag. Only the publishing job receives write access. A tag push alone leaves publication pending a manual run.
 
-The upstream repository restricts its `release` environment to tags matching `v*.*.*`. The workflow also enforces the numeric version format, rejects branch selections and skips forks. No Apple signing credentials are required for this path.
+The upstream repository restricts its `release` environment to tags matching `v*.*.*`. The workflow checks the tag format and skips branches and forks. No Apple signing credentials are required for this path.
 
 ## Signing and Gatekeeper
 

@@ -14,7 +14,7 @@ ChromaSDR is a native macOS app for software-defined radio. Listen to stereo FM 
 
 Seven feature packs ship with the app. Install native spectrum tools, control a receiver over Hamlib or the local HTTP API, or use Python to automate captures and transmission sequences.
 
-[Build and run](#build-and-run) · [Try it without a radio](#try-it-without-a-radio) · [Hardware](docs/hardware-setup.md) · [Operating guide](docs/operating.md) · [Plugins](docs/plugins.md)
+[Download the beta](https://github.com/moltocantabile/ChromaSDR/releases/tag/v0.1.0-beta) · [Build and run](#build-and-run) · [Try it without a radio](#try-it-without-a-radio) · [Hardware](docs/hardware-setup.md) · [Operating guide](docs/operating.md) · [Plugins](docs/plugins.md)
 
 ## Build and run
 

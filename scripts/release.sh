@@ -12,7 +12,7 @@ Prepare a GPLv3 release from a clean, exactly tagged commit. The default
 builds artifacts only; it never creates a tag or publishes a release.
 
 Options:
-  --version X.Y.Z  Release version. The tag vX.Y.Z must point at HEAD.
+  --version X.Y.Z  Stable or beta version (X.Y.Z-beta). The matching tag must point at HEAD.
   --notarize       Optionally run scripts/notarize.sh with Developer ID
                    credentials. Not required for open-source releases.
   --publish        Create a draft release, upload and verify every asset,
@@ -77,7 +77,9 @@ done
 
 (( ! PREPARED || ! NOTARIZE )) || die "--notarize requires a new build"
 [[ -n "$VERSION" ]] || die "--version is required"
-[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "version must have the form X.Y.Z"
+[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta)?$ ]] || die "version must have the form X.Y.Z or X.Y.Z-beta"
+PRERELEASE=false
+if [[ "$VERSION" == *-beta ]]; then PRERELEASE=true; fi
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -89,6 +91,7 @@ if (( DRY_RUN )); then
 Release plan (dry run; nothing will be built or published)
   Version: $VERSION
   Tag: $TAG
+  Prerelease: $PRERELEASE
   Output: $OUTPUT_DIR
   Use prepared archives: $([[ $PREPARED -eq 1 ]] && printf yes || printf no)
   Notarization: $([[ $NOTARIZE -eq 1 ]] && printf enabled || printf disabled)
@@ -169,7 +172,8 @@ if (( ! PREPARED )); then
   [[ -x "$APP/Contents/MacOS/ChromaSDR" ]] || die "app bundle is missing its executable"
   plutil -lint "$APP/Contents/Info.plist" >/dev/null || die "app Info.plist is invalid"
   APP_VERSION="$(plutil -extract CFBundleShortVersionString raw -o - "$APP/Contents/Info.plist")"
-  [[ "$APP_VERSION" == "$VERSION" ]] || die "app version $APP_VERSION does not match requested version $VERSION"
+  [[ "$APP_VERSION" == "${VERSION%-beta}" ]] || die "app version $APP_VERSION does not match requested version $VERSION"
+  [[ "$(plutil -extract ChromaSDRReleaseVersion raw -o - "$APP/Contents/Info.plist")" == "$VERSION" ]] || die "packaged release channel differs from VERSION"
 
   if (( NOTARIZE )); then
     scripts/notarize.sh --run
@@ -200,16 +204,24 @@ if (( ! PREPARED )); then
     GATEKEEPER_NOTE="This archive is not notarized. Gatekeeper may warn or block it. If you trust this release, use System Settings > Privacy & Security > Open Anyway, or build from source."
   fi
 
-  cat > "$STAGE/RELEASE-NOTES.txt" <<NOTES
-ChromaSDR $VERSION
+  RELEASE_NOTES="$WORK_DIR/ChromaSDR-$VERSION-release-notes.md"
+  HIGHLIGHTS="$ROOT/docs/releases/$VERSION.md"
+  if [[ -s "$HIGHLIGHTS" ]]; then
+    cat "$HIGHLIGHTS" > "$RELEASE_NOTES"
+  else
+    printf 'ChromaSDR %s runs on macOS 14 or later.\n' "$VERSION" > "$RELEASE_NOTES"
+  fi
+  cat >> "$RELEASE_NOTES" <<NOTES
 
-ChromaSDR is free software under the GNU General Public License, version 3.
-The accompanying LICENSE file contains the full license. Corresponding
-source is provided in ChromaSDR-$VERSION-source.tar.gz.
+## Downloads and verification
 
-This $ARCHS build is $SIGNING_NOTE.
-$GATEKEEPER_NOTE
+- \`ChromaSDR-$VERSION-macos.zip\` contains the $ARCHS app and its seven feature packs.
+- \`ChromaSDR-$VERSION-source.tar.gz\` contains the corresponding GPLv3 source. Run \`scripts/build-app.sh\` from the extracted directory to build it.
+- Save both archives and \`SHA256SUMS\` in the same directory and run \`shasum -a 256 -c SHA256SUMS\`.
+
+This build is $SIGNING_NOTE. $GATEKEEPER_NOTE
 NOTES
+  cp "$RELEASE_NOTES" "$STAGE/RELEASE-NOTES.txt"
 
   APP_ZIP="$WORK_DIR/ChromaSDR-$VERSION-macos.zip"
   if command -v ditto >/dev/null 2>&1; then
@@ -249,22 +261,6 @@ NOTES
     cd "$WORK_DIR"
     shasum -a 256 -c SHA256SUMS
   )
-
-  RELEASE_NOTES="$WORK_DIR/ChromaSDR-$VERSION-release-notes.md"
-  cat > "$RELEASE_NOTES" <<NOTES
-# ChromaSDR $VERSION
-
-ChromaSDR $VERSION runs on macOS 14 or newer and uses the GPLv3 license.
-
-- Download \`ChromaSDR-$VERSION-macos.zip\`
-- Build from \`ChromaSDR-$VERSION-source.tar.gz\`
-- Verify both files with \`SHA256SUMS\`
-
-This $ARCHS build is $SIGNING_NOTE.
-${GATEKEEPER_NOTE:+$GATEKEEPER_NOTE}
-
-Run \`shasum -a 256 -c SHA256SUMS\`. The app archive includes the GPLv3 LICENSE. Build from source with \`swift build\` and \`scripts/build-app.sh\`.
-NOTES
 
   mkdir -p "$(dirname "$OUTPUT_DIR")"
   mkdir "$OUTPUT_DIR"
@@ -315,19 +311,21 @@ if (( PUBLISH )); then
 
   gh release create "$TAG" \
     --verify-tag \
-    --draft \
+    --draft --prerelease="$PRERELEASE" \
     --title "ChromaSDR $VERSION" \
     --notes-file "$NOTES"
   DRAFT_CREATED=1
 
   [[ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" == "true" ]] || die "release was not created as a draft"
+  [[ "$(gh release view "$TAG" --json isPrerelease --jq '.isPrerelease')" == "$PRERELEASE" ]] || die "draft release channel does not match the tag"
   gh release upload "$TAG" "${ASSETS[@]}"
   verify_release_assets
   [[ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" == "true" ]] || die "release is not a draft before publishing"
 
-  gh release edit "$TAG" --draft=false
+  gh release edit "$TAG" --draft=false --prerelease="$PRERELEASE"
   DRAFT_CREATED=0
   verify_release_assets
   [[ "$(gh release view "$TAG" --json isDraft --jq '.isDraft')" == "false" ]] || die "release was not published"
+  [[ "$(gh release view "$TAG" --json isPrerelease --jq '.isPrerelease')" == "$PRERELEASE" ]] || die "published release channel does not match the tag"
   printf 'Published GitHub release %s\n' "$TAG"
 fi

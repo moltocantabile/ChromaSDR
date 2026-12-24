@@ -29,7 +29,7 @@ jobs:
       - name: Rehearse release packaging and test the archived app
         run: |
           version="$(cat VERSION)"
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta)?$ ]] || exit 1
           # This tag exists only in the disposable, read-only checkout.
           git tag --no-sign "v$version" HEAD
           scripts/release.sh --version "$version"

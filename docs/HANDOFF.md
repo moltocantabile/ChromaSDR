@@ -375,8 +375,8 @@ swift scripts/control-ui-smoke.swift --run  # requires existing macOS Accessibil
 open dist/ChromaSDR.app
 
 # Open-source release preparation (no Apple credentials)
-scripts/release.sh --version 0.1.0 --dry-run
-scripts/release.sh --version 0.1.0
+scripts/release.sh --version "$(cat VERSION)" --dry-run
+scripts/release.sh --version "$(cat VERSION)"
 
 # Stress and recording validation
 CHROMASDR_TEST_FILTER='recording library' swift run ChromaSDRTests
