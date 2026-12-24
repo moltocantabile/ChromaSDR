@@ -1,11 +1,23 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/ChromaSDR-Dark.png">
-  <img src="assets/ChromaSDR-Light.png" alt="" width="96" align="right">
-</picture>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/ChromaSDR-Dark.png">
+    <img src="assets/ChromaSDR-Light.png" alt="" width="104" height="104">
+  </picture>
+</p>
 
-# ChromaSDR
+<h1 align="center">ChromaSDR</h1>
+
+<p align="center">
+  <a href="https://github.com/moltocantabile/ChromaSDR/releases/download/v0.1.0-beta/ChromaSDR-0.1.0-beta-macos.dmg"><strong>Download the macOS beta (.dmg)</strong></a> ·
+  <a href="https://github.com/moltocantabile/ChromaSDR/releases/tag/v0.1.0-beta">Release notes</a> ·
+  <a href="#try-it-without-a-radio">Try it without a radio</a> ·
+  <a href="docs/operating.md">Operating guide</a> ·
+  <a href="docs/plugins.md">Plugins</a>
+</p>
 
 ChromaSDR is a native macOS app for software-defined radio. Listen to stereo FM and read RDS station data on one radio while a second plots aircraft from ADS-B reports. Each local or network receiver has its own spectrum and waterfall. Two independent VFOs let you tune separate channels within one receiver’s bandwidth.
+
+![ChromaSDR receiving a synthetic rtl_tcp stream with two VFOs marked on the spectrum and waterfall](docs/screenshots/dual-vfo.png)
 
 - **Find intermittent signals.** Scan a channel list and pause on activity. A peak trigger can save a burst with 50 ms of preceding I/Q. Compare saved spectra in Activity Atlas, measure occupied bandwidth and see which channels are busy.
 - **Track and decode.** [Predict satellite passes](docs/receiver-workspace.md#satellite-tracking) and follow a downlink with Doppler correction. Decode AX.25 packets, plot ships from AIS reports or watch an SSTV image arrive line by line.
@@ -14,11 +26,15 @@ ChromaSDR is a native macOS app for software-defined radio. Listen to stereo FM 
 
 Seven feature packs ship with the app. Install native spectrum tools, control a receiver over Hamlib or the local HTTP API, or use Python to automate captures and transmission sequences.
 
-[Download the beta](https://github.com/moltocantabile/ChromaSDR/releases/tag/v0.1.0-beta) · [Build and run](#build-and-run) · [Try it without a radio](#try-it-without-a-radio) · [Hardware](docs/hardware-setup.md) · [Operating guide](docs/operating.md) · [Plugins](docs/plugins.md)
+## Install the beta
+
+On **Apple silicon with macOS 14 or later**, open the [disk image](https://github.com/moltocantabile/ChromaSDR/releases/download/v0.1.0-beta/ChromaSDR-0.1.0-beta-macos.dmg), drag **ChromaSDR** to **Applications**, then eject the disk. Launch ChromaSDR from Applications.
+
+The beta uses an ad hoc signature and has no Apple notarization. See [signing and Gatekeeper](docs/release.md#signing-and-gatekeeper) if macOS blocks the app. For a local radio, install the [driver for your device](docs/hardware-setup.md).
 
 ## Build and run
 
-Use macOS 14 or later with Apple Swift 6.4 from Command Line Tools or Xcode 27. Install a [driver](docs/hardware-setup.md) for each local radio you plan to use. You can start with a recording or a network source.
+Use macOS 14 or later with Apple Swift 6.4 from Command Line Tools or Xcode 27.
 
 ```sh
 git clone https://github.com/moltocantabile/ChromaSDR.git
@@ -38,13 +54,15 @@ The script builds a release app, signs it locally and checks that all seven incl
 
 ## Try it without a radio
 
-With [uv](https://docs.astral.sh/uv/) installed, run this command from the checkout. It generates a synthetic paging signal on your Mac and prints the address of a local rtl_tcp server.
+From a [checkout of this repository](#build-and-run) with [uv](https://docs.astral.sh/uv/) installed, run this command. It generates a synthetic paging signal on your Mac and prints the address of a local rtl_tcp server.
 
 ```sh
 uv run --python 3.12 scripts/rds-gui-replay.py --pocsag 1200 --port 0
 ```
 
 In **Connect Radio…**, select **rtl_tcp** and enter the printed host and port. Set **152.840 MHz**, **2.048 MS/s** and **0 ppm**. Start receiving in **FM**, then open **Decoders → POCSAG**, select **1,200 baud** and enable decoding. Look for a tone call, `12345` and `CHROMA SDR`. Disconnect and press Control-C in Terminal to stop the server.
+
+![The POCSAG decoder at 1,200 baud showing CHROMA SDR, 12345 and a tone-only call](docs/screenshots/paging.png)
 
 For a recorded broadcast, try the [FM stereo and RDS replay](docs/operating.md#broadcast-fm-and-rds).
 
@@ -70,6 +88,10 @@ For a recorded broadcast, try the [FM stereo and RDS replay](docs/operating.md#b
 Open **ChromaSDR → Settings…** with **⌘,**. **General** sets the theme and defaults for new panes. **Plugins** manages Channels, Satellite, Analysis, Traffic, Python, Control and RTL Oscillator. All seven packs start enabled.
 
 Choose **Core Only** and restart to keep the basic receiver, recordings and I/Q transmitter controls. To add a native tool, choose **Plugins → Install Plugin…**. The [plugin guide](docs/plugins.md) walks through installing Peak Meter, removing tools and restoring an included pack.
+
+<p align="center">
+  <img src="docs/screenshots/plugins.png" width="480" alt="Settings showing all seven feature packs enabled and the Install Plugin button">
+</p>
 
 [Develop a plugin](docs/plugin-development.md) to build a native spectrum tool from Peak Meter, add a Swift feature pack or connect a new radio driver.
 

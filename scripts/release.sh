@@ -25,7 +25,7 @@ Options:
   --help           Show this help.
 
 Outputs:
-  dist/release/vX.Y.Z/ChromaSDR-X.Y.Z-macos.zip
+  dist/release/vX.Y.Z/ChromaSDR-X.Y.Z-macos.dmg
   dist/release/vX.Y.Z/ChromaSDR-X.Y.Z-source.tar.gz
   dist/release/vX.Y.Z/SHA256SUMS
   dist/release/vX.Y.Z/ChromaSDR-X.Y.Z-release-notes.md
@@ -93,19 +93,16 @@ Release plan (dry run; nothing will be built or published)
   Tag: $TAG
   Prerelease: $PRERELEASE
   Output: $OUTPUT_DIR
-  Use prepared archives: $([[ $PREPARED -eq 1 ]] && printf yes || printf no)
+  Use prepared artifacts: $([[ $PREPARED -eq 1 ]] && printf yes || printf no)
   Notarization: $([[ $NOTARIZE -eq 1 ]] && printf enabled || printf disabled)
   Publish: $([[ $PUBLISH -eq 1 ]] && printf enabled || printf disabled)
 PLAN
   exit 0
 fi
 
-for tool in git swift plutil shasum; do
+for tool in git swift plutil shasum ditto codesign hdiutil; do
   command -v "$tool" >/dev/null 2>&1 || die "required tool is unavailable: $tool"
 done
-if (( NOTARIZE )) && ! command -v codesign >/dev/null 2>&1; then
-  die "--notarize requires codesign"
-fi
 [[ "$(cat "$ROOT/VERSION")" == "$VERSION" ]] || die "requested version must match VERSION"
 [[ -f "$ROOT/LICENSE" ]] || die "missing LICENSE"
 git ls-files --error-unmatch LICENSE >/dev/null 2>&1 || die "LICENSE must be committed before releasing"
@@ -175,33 +172,12 @@ if (( ! PREPARED )); then
   [[ "$APP_VERSION" == "${VERSION%-beta}" ]] || die "app version $APP_VERSION does not match requested version $VERSION"
   [[ "$(plutil -extract ChromaSDRReleaseVersion raw -o - "$APP/Contents/Info.plist")" == "$VERSION" ]] || die "packaged release channel differs from VERSION"
 
-  if (( NOTARIZE )); then
-    scripts/notarize.sh --run
-    codesign --verify --deep --strict --verbose=2 "$APP"
-    xcrun stapler validate "$APP"
-    spctl --assess --type execute --verbose=2 "$APP"
-    SIGNING_NOTE="Developer ID signed and notarized"
-  elif command -v codesign >/dev/null 2>&1; then
-    codesign --force --sign - "$APP"
-    codesign --verify --deep --strict --verbose=2 "$APP"
-    SIGNING_NOTE="ad-hoc signed"
-  else
-    SIGNING_NOTE="unsigned; codesign is unavailable"
-  fi
-
   ARCHS="$(lipo -archs "$APP/Contents/MacOS/ChromaSDR")"
-  STAGE="$WORK_DIR/ChromaSDR-$VERSION-macos"
-  mkdir -p "$STAGE"
-  if command -v ditto >/dev/null 2>&1; then
-    ditto "$APP" "$STAGE/ChromaSDR.app"
+  APP_DMG="$WORK_DIR/ChromaSDR-$VERSION-macos.dmg"
+  if (( NOTARIZE )); then
+    SIGNING_NOTE="This build is Developer ID signed and notarized."
   else
-    cp -R "$APP" "$STAGE/ChromaSDR.app"
-  fi
-  cp "$ROOT/LICENSE" "$STAGE/LICENSE"
-
-  GATEKEEPER_NOTE=""
-  if [[ "$SIGNING_NOTE" != "Developer ID signed and notarized" ]]; then
-    GATEKEEPER_NOTE="This archive is not notarized. Gatekeeper may warn or block it. If you trust this release, use System Settings > Privacy & Security > Open Anyway, or build from source."
+    SIGNING_NOTE="This build is ad hoc signed and has no Apple notarization. If Gatekeeper blocks the app, check the download and its source before choosing System Settings > Privacy & Security > Open Anyway. You can also build from source."
   fi
 
   RELEASE_NOTES="$WORK_DIR/ChromaSDR-$VERSION-release-notes.md"
@@ -215,38 +191,21 @@ if (( ! PREPARED )); then
 
 ## Downloads and verification
 
-- \`ChromaSDR-$VERSION-macos.zip\` contains the $ARCHS app and its seven feature packs.
+- \`ChromaSDR-$VERSION-macos.dmg\` contains the $ARCHS app and its seven feature packs. Open the disk image and drag ChromaSDR to Applications.
 - \`ChromaSDR-$VERSION-source.tar.gz\` contains the corresponding GPLv3 source. Run \`scripts/build-app.sh\` from the extracted directory to build it.
-- Save both archives and \`SHA256SUMS\` in the same directory and run \`shasum -a 256 -c SHA256SUMS\`.
+- Save the DMG, the source archive and \`SHA256SUMS\` in the same directory and run \`shasum -a 256 -c SHA256SUMS\`.
 
-This build is $SIGNING_NOTE. $GATEKEEPER_NOTE
+$SIGNING_NOTE
 NOTES
-  cp "$RELEASE_NOTES" "$STAGE/RELEASE-NOTES.txt"
 
-  APP_ZIP="$WORK_DIR/ChromaSDR-$VERSION-macos.zip"
-  if command -v ditto >/dev/null 2>&1; then
-    ditto -c -k --keepParent "$STAGE" "$APP_ZIP"
+  if (( NOTARIZE )); then
+    scripts/notarize.sh --run "$RELEASE_NOTES"
+    ditto "$ROOT/dist/ChromaSDR.dmg" "$APP_DMG"
+    xcrun stapler validate "$APP_DMG"
   else
-    command -v zip >/dev/null 2>&1 || die "zip is required when ditto is unavailable"
-    (cd "$WORK_DIR" && zip -q -r "$APP_ZIP" "ChromaSDR-$VERSION-macos")
+    codesign --verify --deep --strict "$APP"
+    python3 scripts/dmg/build.py "$APP" "$RELEASE_NOTES" "$APP_DMG"
   fi
-
-  # Test the exact files a user will extract, including plugin loader paths.
-  EXTRACTED="$WORK_DIR/extracted"
-  mkdir -p "$EXTRACTED"
-  if command -v ditto >/dev/null 2>&1; then
-    ditto -x -k "$APP_ZIP" "$EXTRACTED"
-  else
-    unzip -q "$APP_ZIP" -d "$EXTRACTED"
-  fi
-  ARCHIVE_DIR="$EXTRACTED/ChromaSDR-$VERSION-macos"
-  ARCHIVED_APP="$ARCHIVE_DIR/ChromaSDR.app"
-  cmp "$ROOT/LICENSE" "$ARCHIVE_DIR/LICENSE"
-  cmp "$APP/Contents/Info.plist" "$ARCHIVED_APP/Contents/Info.plist"
-  if command -v codesign >/dev/null 2>&1; then
-    codesign --verify --deep --strict "$ARCHIVED_APP"
-  fi
-  "$ARCHIVED_APP/Contents/MacOS/ChromaSDR" --check-packs
 
   SOURCE_TARBALL="$WORK_DIR/ChromaSDR-$VERSION-source.tar.gz"
   git archive --format=tar.gz --prefix="ChromaSDR-$VERSION-source/" HEAD > "$SOURCE_TARBALL"
@@ -255,7 +214,7 @@ NOTES
 
   (
     cd "$WORK_DIR"
-    shasum -a 256 "$(basename "$APP_ZIP")" "$(basename "$SOURCE_TARBALL")" > SHA256SUMS
+    shasum -a 256 "$(basename "$APP_DMG")" "$(basename "$SOURCE_TARBALL")" > SHA256SUMS
   )
   (
     cd "$WORK_DIR"
@@ -264,7 +223,7 @@ NOTES
 
   mkdir -p "$(dirname "$OUTPUT_DIR")"
   mkdir "$OUTPUT_DIR"
-  mv "$WORK_DIR/ChromaSDR-$VERSION-macos.zip" \
+  mv "$APP_DMG" \
      "$WORK_DIR/ChromaSDR-$VERSION-source.tar.gz" \
      "$WORK_DIR/SHA256SUMS" \
      "$RELEASE_NOTES" \
@@ -275,7 +234,7 @@ fi
 
 if (( PUBLISH )); then
   ASSETS=(
-    "$OUTPUT_DIR/ChromaSDR-$VERSION-macos.zip"
+    "$OUTPUT_DIR/ChromaSDR-$VERSION-macos.dmg"
     "$OUTPUT_DIR/ChromaSDR-$VERSION-source.tar.gz"
     "$OUTPUT_DIR/SHA256SUMS"
   )
@@ -288,8 +247,9 @@ if (( PUBLISH )); then
   # a downloaded manifest. The source archive must identify the tagged tree.
   (
     cd "$OUTPUT_DIR"
-    shasum -a 256 "ChromaSDR-$VERSION-macos.zip" "ChromaSDR-$VERSION-source.tar.gz" | cmp - SHA256SUMS
-  ) || die "release checksums differ from the prepared archives"
+    shasum -a 256 "ChromaSDR-$VERSION-macos.dmg" "ChromaSDR-$VERSION-source.tar.gz" | cmp - SHA256SUMS
+  ) || die "release checksums differ from the prepared artifacts"
+  hdiutil verify -quiet "${ASSETS[0]}"
   gzip -dc "${ASSETS[1]}" > "$WORK_DIR/source.tar"
   [[ "$(git get-tar-commit-id < "$WORK_DIR/source.tar")" == "$HEAD_COMMIT" ]] || die "source archive belongs to another commit"
 

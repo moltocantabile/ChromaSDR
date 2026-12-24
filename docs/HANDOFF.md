@@ -4,6 +4,7 @@ Read [AGENTS.md](../AGENTS.md) for the workflow and [CONTEXT.md](../CONTEXT.md) 
 
 ## Current checks
 
+- The [first beta](https://github.com/moltocantabile/ChromaSDR/releases/tag/v0.1.0-beta) uses the original workflow-built app from `3e31d31`, repackaged in a guided DMG. The tag and source archive stayed fixed. The downloaded installer passed checksum and Finder layout checks. The copied bundle matched the original and loaded all seven packs after eject. Use the [release tools on main](release.md) to reproduce this package format.
 - The [release matrix](feature-coverage.md) passed 1,162 distinct cases, including the live receiver checks. A separate on-screen check caught a freeze in Activity Atlas. After the layout fix, the app opened and closed the sheet idle and during rtl_tcp reception, saved four traces and compared a reference.
 - The [325 MHz link](325mhz.md) recovered 10/10 consecutive frames at 250 ms per symbol and 6/6 at 187.5 ms in a separate run. The R820T/2 keys both its LO and a nearby clock line. The listener derives timing from I/Q and checks each CRC-16 independently. The faster setting is experimental. Keep fixed-reference trials separate when measuring LO-only performance.
 - The [legacy OFDM tracker](validation.md#sampling-clock-trials) recovered 24/24 synthetic frames across four rates. Dense 54 Mb/s input still exceeds standalone decoding throughput.
@@ -102,7 +103,7 @@ Before changing anything:
 
 ChromaSDR discovers RTL-SDR and Pluto-compatible USB hardware. It also accepts explicitly configured SoapySDR, rtl_tcp and SpyServer sources and opens local recordings. Each pane starts in Receiver mode. Select **Transmitter** to configure native Pluto, a TX-capable SoapySDR channel or an eligible RTL Oscillator. TX starts off. See the [operating guide](operating.md) and [transmitter controls](duplex-ui.md).
 
-The project is GPLv3. `scripts/release.sh` prepares a versioned app ZIP, corresponding-source tarball, and SHA-256 checksums using ad hoc signing. The [release guide](release.md) also covers Developer ID signing and notarization.
+The project is GPLv3. `scripts/release.sh` prepares a guided macOS DMG, corresponding-source tarball and SHA-256 checksums using ad hoc signing. CI checks the Finder layout, ejects the image and tests the copied app. The installer uses Python 3.11+ and pip during packaging. The [release guide](release.md) also covers Developer ID signing and notarization.
 
 ### In the app
 
@@ -294,7 +295,7 @@ Multi-device rules live in `ReceiverWorkspace`; each `ReceiverSession` owns its 
 - **Motion clips** respond to changes in RF power, including transmitters and interference. The optical references establish movement around trigger times in recorded radar scenes. Coverage of all movement and local RF performance remain unmeasured.
 - **UI** checks include [offscreen pane, spectrum and recording tests](recording-ui-validation.md) and the Control API sheet. The offscreen tests use silent renderers and need no Accessibility permission. The packaged Control API script uses macOS Accessibility. Physical device hot-swapping remains unverified.
 - **Hardware coverage** depends on driver metadata. Physical antenna cabling cannot be inferred from USB. The tested RTL reported a 28.8 MHz ADC clock and the tested Pluto reported 325–3800 MHz for RX and TX. RTL gain is discrete and bandwidth readback may be unavailable. SoapyRTLSDR and SoapyPlutoSDR have live RX coverage. SoapyPlutoSDR also has transmitted carrier evidence. The reported 70–6000 MHz range for the plugin exceeds the native board’s reported span.
-- [Release packaging](release.md) uses ad hoc signing by default. Check the hosted workflow and test the archive on a clean Mac for each release.
+- [Release packaging](release.md) uses ad hoc signing by default. Check the hosted workflow and test the DMG on a clean Mac for each release.
 
 ## Next Work Queue
 

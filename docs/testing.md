@@ -23,7 +23,7 @@ plutil -lint dist/ChromaSDR.app/Contents/Info.plist
 
 The first command checks shell syntax, compiles Python helpers, locates the CPython library, builds Peak Meter and runs the debug and release tests. It also runs a simulator probe and a short two-session stress test. For the debug suite alone, use `scripts/verify.sh`. The [full matrix](#full-test-matrix) adds offscreen UI and recorded signals. See [feature coverage](feature-coverage.md) for observed results.
 
-After the tests, CI rehearses [release packaging](release.md) using a local version tag inside its disposable checkout. It unpacks the ZIP and loads all seven packs from the archived app. The runner has read-only repository access. The rehearsal leaves remote tags and GitHub Releases untouched.
+After the tests, CI rehearses [release packaging](release.md) using a local version tag inside its disposable checkout. It mounts the guided DMG read-only, validates the Finder layout and copies the app into a temporary Applications folder. After ejecting the image it verifies the signature and loads all seven packs from that copy. The runner has read-only repository access. The rehearsal leaves remote tags and GitHub Releases untouched.
 
 The libiio test binds the actual driver symbols when the framework or dylib is present. On a clean Mac it checks that the missing-driver error lists the search paths. Set `LIBIIO_PATH` to an absolute path to require a particular installation. A missing or incompatible driver at that path fails the test. Neither check opens a radio.
 

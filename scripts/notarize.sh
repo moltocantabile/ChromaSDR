@@ -6,15 +6,15 @@ export LC_ALL=C
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/notarize.sh --run
+Usage: scripts/notarize.sh --run [release-notes.md]
 
 Optional Developer ID signing and notarization enhancement. Open-source
 releases do not require this script or Apple credentials; use
 scripts/release.sh --notarize to opt in.
 
 Build dist/ChromaSDR.app first, then sign, notarize, and staple it. The
-script writes dist/ChromaSDR.dmg and dist/ChromaSDR.zip. It does not upload
-or publish a release.
+script writes a guided installer to dist/ChromaSDR.dmg. It does not publish
+a GitHub release.
 
 Required environment:
   DEVELOPER_ID_APPLICATION   Exact "Developer ID Application: Name (TEAMID)"
@@ -53,7 +53,7 @@ if [[ $# -eq 1 && "$1" == "--help" ]]; then
   usage
   exit 0
 fi
-if [[ $# -ne 1 || "$1" != "--run" ]]; then
+if [[ $# -lt 1 || $# -gt 2 || "$1" != "--run" ]]; then
   usage >&2
   exit 2
 fi
@@ -97,7 +97,9 @@ xcrun --find stapler >/dev/null 2>&1 || die "stapler is unavailable; install Xco
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP="$ROOT/dist/ChromaSDR.app"
 DMG="$ROOT/dist/ChromaSDR.dmg"
-ZIP="$ROOT/dist/ChromaSDR.zip"
+NOTES="${2:-$ROOT/docs/releases/$(cat "$ROOT/VERSION").md}"
+if [[ $# -eq 1 && ! -s "$NOTES" ]]; then NOTES="$ROOT/README.md"; fi
+[[ -s "$NOTES" ]] || die "missing release notes"
 [[ -d "$APP" ]] || die "missing dist/ChromaSDR.app; run scripts/build-app.sh first"
 [[ -f "$APP/Contents/Info.plist" ]] || die "app bundle is missing Contents/Info.plist"
 [[ -x "$APP/Contents/MacOS/ChromaSDR" ]] || die "app bundle is missing its executable"
@@ -138,8 +140,6 @@ submit_notarization() {
   xcrun notarytool submit "$artifact" --wait "${NOTARY_AUTH[@]}"
 }
 
-rm -f -- "$DMG" "$ZIP"
-
 printf 'Signing the app with hardened runtime and a trusted timestamp...\n'
 for module in "$APP"/Contents/PlugIns/*.bundle; do
   codesign --force --timestamp --options runtime --sign "$DEVELOPER_ID_APPLICATION" "$module"
@@ -147,9 +147,11 @@ done
 codesign --force --timestamp --options runtime --sign "$DEVELOPER_ID_APPLICATION" "$APP"
 codesign --verify --strict --verbose=2 "$APP"
 
-SUBMISSION_ZIP="$WORK_DIR/ChromaSDR-submission.zip"
-ditto -c -k --keepParent "$APP" "$SUBMISSION_ZIP"
-submit_notarization "$SUBMISSION_ZIP"
+# Obtain the app ticket first so it can be stapled before sealing the installer.
+mkdir "$WORK_DIR/submission"
+ditto "$APP" "$WORK_DIR/submission/ChromaSDR.app"
+hdiutil create -volname ChromaSDR -srcfolder "$WORK_DIR/submission" -format UDZO "$WORK_DIR/submission.dmg"
+submit_notarization "$WORK_DIR/submission.dmg"
 
 printf 'Stapling and verifying the app notarization ticket...\n'
 xcrun stapler staple "$APP"
@@ -157,26 +159,12 @@ xcrun stapler validate "$APP"
 codesign --verify --strict --verbose=2 "$APP"
 spctl --assess --type execute --verbose=2 "$APP"
 
-printf 'Creating the final ZIP with the stapled app...\n'
-ditto -c -k --keepParent "$APP" "$ZIP"
-
-DMG_STAGE="$WORK_DIR/dmg"
-mkdir "$DMG_STAGE"
-ditto "$APP" "$DMG_STAGE/ChromaSDR.app"
-ln -s /Applications "$DMG_STAGE/Applications"
-hdiutil create -volname ChromaSDR -srcfolder "$DMG_STAGE" -ov -format UDZO "$DMG"
-submit_notarization "$DMG"
-
-printf 'Stapling and verifying the DMG notarization ticket...\n'
-xcrun stapler staple "$DMG"
-xcrun stapler validate "$DMG"
-
-ZIP_CHECK="$WORK_DIR/zip-check"
-mkdir "$ZIP_CHECK"
-ditto -x -k "$ZIP" "$ZIP_CHECK"
-[[ -d "$ZIP_CHECK/ChromaSDR.app" ]] || die "final ZIP does not contain ChromaSDR.app"
-codesign --verify --strict --verbose=2 "$ZIP_CHECK/ChromaSDR.app"
-xcrun stapler validate "$ZIP_CHECK/ChromaSDR.app"
-spctl --assess --type execute --verbose=2 "$ZIP_CHECK/ChromaSDR.app"
-
-printf 'Notarization complete.\nApp: %s\nDMG: %s\nZIP: %s\n' "$APP" "$DMG" "$ZIP"
+python3 "$ROOT/scripts/dmg/build.py" "$APP" "$NOTES" "$WORK_DIR/ChromaSDR.dmg"
+codesign --timestamp --sign "$DEVELOPER_ID_APPLICATION" "$WORK_DIR/ChromaSDR.dmg"
+submit_notarization "$WORK_DIR/ChromaSDR.dmg"
+xcrun stapler staple "$WORK_DIR/ChromaSDR.dmg"
+xcrun stapler validate "$WORK_DIR/ChromaSDR.dmg"
+codesign --verify --strict "$WORK_DIR/ChromaSDR.dmg"
+spctl --assess --type open --context context:primary-signature --verbose=2 "$WORK_DIR/ChromaSDR.dmg"
+mv -f "$WORK_DIR/ChromaSDR.dmg" "$DMG"
+printf 'Notarization complete.\nApp: %s\nDMG: %s\n' "$APP" "$DMG"

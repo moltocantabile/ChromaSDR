@@ -26,7 +26,7 @@ jobs:
           python-version: '3.13'
       - name: Run debug, simulator and release tests
         run: scripts/verify.sh --ci
-      - name: Rehearse release packaging and test the archived app
+      - name: Build the guided DMG and test a copy installed from it
         run: |
           version="$(cat VERSION)"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta)?$ ]] || exit 1

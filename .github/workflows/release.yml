@@ -48,11 +48,11 @@ jobs:
           python-version: '3.13'
       - name: Run debug, simulator and release tests
         run: scripts/verify.sh --ci
-      - name: Prepare GPLv3 release archives
+      - name: Build and test the DMG and corresponding source archive
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: scripts/release.sh --version "$RELEASE_VERSION"
-      - name: Upload release archives
+      - name: Upload the DMG, source, checksums and notes
         id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -77,14 +77,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Download the archives from this run
+      - name: Download the verified artifacts from this run
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           artifact-ids: ${{ needs.prepare.outputs.artifact }}
           merge-multiple: true
           digest-mismatch: error
           path: dist/release/${{ github.ref_name }}
-      - name: Verify archives and publish the release
+      - name: Verify artifacts and publish the release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
